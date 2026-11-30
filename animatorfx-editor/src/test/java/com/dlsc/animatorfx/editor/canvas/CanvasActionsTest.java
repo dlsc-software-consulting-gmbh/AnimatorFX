@@ -480,7 +480,10 @@ class CanvasActionsTest extends CanvasTestBase {
     @Test
     void thePlayButtonPlaysFromThePlayheadAndStopsAtTheEnd() throws Exception {
         add(rect("a", 100, 100, 100, 100));
-        run(() -> doc.setPlayhead(2.6));
+        run(() -> {
+            doc.setPlayhead(2.6);
+            window.getToolBar().setLoop(false);
+        });
         Button play = (Button) fx(() -> window.getScene().lookup("#transport-play"));
         assertFalse(play.isDisable());
 

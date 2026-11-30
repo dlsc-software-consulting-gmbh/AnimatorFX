@@ -25,16 +25,17 @@ import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The files of {@code samples/animations} open in the editor. With
+ * The files of {@code animatorfx-samples/animations} open in the editor. With
  * {@code -Danimatorfx.screenshots=DIR} the success sample is also rendered in both themes to
  * {@code final-editor-dark.png} and {@code final-editor-light.png}.
  */
 class SamplesInEditorTest extends EditorUiTest {
 
-    private static final Path SAMPLES = Path.of("..", "samples", "animations");
+    private static final Path SAMPLES = Path.of("..", "animatorfx-samples", "animations");
 
     private EditorDocument open(String name) {
         EditorDocument opened = fx(() -> window.getFileActions().open(SAMPLES.resolve(name + ".afx"))).orElseThrow();
@@ -54,6 +55,29 @@ class SamplesInEditorTest extends EditorUiTest {
         assertEquals(List.of(), fx(() -> window.getNoticeBar().getMessages()));
         // one timeline row per top-level layer while nothing is expanded
         assertEquals(opened.getAnimation().layers().size(), fx(() -> timeline.getRows().size()));
+    }
+
+    @Test
+    void stateMachineSampleOpensWithItsGraphReadyToInspect() {
+        EditorDocument opened = open("state-machine");
+        assertEquals("interaction", opened.getAnimation().stateMachines().getFirst().name());
+        run(() -> window.menuItem("menu-view-state-machines").fire());
+        layout();
+        assertNotNull(fx(() -> window.getScene().lookup("#sm-node-idle")));
+        assertNotNull(fx(() -> window.getScene().lookup("#sm-node-working")));
+        assertNotNull(fx(() -> window.getScene().lookup("#sm-node-done")));
+        assertNotNull(fx(() -> window.getScene().lookup("#sm-edge-2")));
+    }
+
+    @Test
+    void downloadWorkflowSampleOpensWithSixEditableStates() {
+        EditorDocument opened = open("download-workflow");
+        assertEquals(6, opened.getAnimation().stateMachines().getFirst().states().size());
+        run(() -> window.menuItem("menu-view-state-machines").fire());
+        layout();
+        assertNotNull(fx(() -> window.getScene().lookup("#sm-node-ready")));
+        assertNotNull(fx(() -> window.getScene().lookup("#sm-node-downloading")));
+        assertNotNull(fx(() -> window.getScene().lookup("#sm-node-failed")));
     }
 
     /** What a file argument does (AnimatorApp hands every argument to FileActions.open). */

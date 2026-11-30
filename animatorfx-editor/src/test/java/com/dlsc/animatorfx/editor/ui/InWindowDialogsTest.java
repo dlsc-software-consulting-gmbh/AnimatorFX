@@ -15,8 +15,10 @@ import javafx.application.Platform;
 import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -38,6 +40,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
@@ -511,6 +514,54 @@ class InWindowDialogsTest {
 
         type(window, KeyCode.ENTER);
         assertFalse(dialogShowing(window));
+    }
+
+    @Test
+    void aboutOffersCompanyProductAndRepositoryLinksAndDependencyLicenses() {
+        MainWindow window = start();
+        run(() -> window.menuItem("menu-help-about").fire());
+        settle(window);
+        assertTrue(fx(() -> dialogLabels(window)).stream()
+                .anyMatch(text -> text.contains("2026 DLSC Software & Consulting GmbH")));
+        ImageView logo = fx(() -> (ImageView) window.getScene().lookup("#about-company-logo"));
+        assertNotNull(logo);
+        assertNotNull(fx(logo::getImage));
+        assertFalse(fx(() -> logo.getImage().isError()));
+        for (String id : List.of("about-company-link", "about-product-link", "about-repository-link")) {
+            Hyperlink link = fx(() -> (Hyperlink) window.getScene().lookup("#" + id));
+            assertNotNull(link, id);
+            assertNotNull(fx(link::getOnAction), id);
+        }
+        assertEquals("https://www.dlsc.com",
+                fx(() -> ((Hyperlink) window.getScene().lookup("#about-company-link")).getTooltip().getText()));
+        assertEquals("https://dlsc-software-consulting-gmbh.github.io/AnimatorFX/",
+                fx(() -> ((Hyperlink) window.getScene().lookup("#about-product-link")).getTooltip().getText()));
+        assertEquals("https://github.com/dlemmermann/AnimatorFX",
+                fx(() -> ((Hyperlink) window.getScene().lookup("#about-repository-link")).getTooltip().getText()));
+        Button licenses = fx(() -> (Button) window.getScene().lookup("#about-licenses"));
+        assertNotNull(licenses);
+        run(licenses::fire);
+        settle(window);
+        TextArea notices = fx(() -> (TextArea) window.getScene().lookup("#dependency-licenses"));
+        assertNotNull(notices);
+        assertFalse(fx(notices::isEditable));
+        String text = fx(notices::getText).toLowerCase(Locale.ROOT);
+        assertTrue(text.contains("gemsfx"));
+        assertTrue(text.contains("javafx"));
+        assertTrue(text.contains("apache"));
+        assertTrue(text.contains("copyright and license notices included by dependencies"));
+        assertTrue(text.contains("jackson-annotations"));
+        assertTrue(text.contains("copyright"));
+        assertTrue(text.contains("copyright (c) [2022] [mkpaz]"));
+        assertTrue(text.contains("knuddels, philip"));
+        assertTrue(text.contains("robert lichtenberger"));
+        assertTrue(text.contains("classpath exception"));
+        assertTrue(text.contains("oracle and/or its affiliates"));
+        Button back = fx(() -> (Button) window.getScene().lookup("#about-back"));
+        assertNotNull(back);
+        run(back::fire);
+        settle(window);
+        assertNotNull(fx(() -> window.getScene().lookup("#about-company-logo")));
     }
 
     private static List<String> dialogLabels(MainWindow window) {

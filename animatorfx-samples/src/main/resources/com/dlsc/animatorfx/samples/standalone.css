@@ -1,0 +1,10 @@
+/* AtlantaFX Primer Light colours for the standalone launcher, which runs on Modena. */
+.root {
+    -color-border-default: #d0d7de;
+    -color-fg-muted: #57606a;
+    -color-cell-border: #d0d7de;
+    -color-cell-bg-selected: #eaeef2;
+    -color-cell-bg-selected-focused: #eaeef2;
+    -color-cell-fg-selected: #24292f;
+    -color-cell-fg-selected-focused: #24292f;
+}

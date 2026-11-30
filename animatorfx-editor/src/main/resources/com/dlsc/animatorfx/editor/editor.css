@@ -90,6 +90,193 @@
     -fx-background-color: -afx-bg;
 }
 
+.state-machine-view {
+    -fx-background-color: -afx-panel;
+}
+
+#state-machine-drawer > .drawer {
+    -fx-background-color: -afx-line, -afx-panel;
+    -fx-background-radius: 0;
+    -fx-background-insets: 12 0 0 0, 12 1 0 1;
+    -fx-effect: null;
+}
+
+#state-machine-drawer > .state-machine-drawer-glass {
+    -fx-background-color: rgba(0, 0, 0, 0.5);
+}
+
+#state-machine-drawer .drawer-corner-left {
+    -fx-background-color: -afx-line, -afx-panel;
+    -fx-background-insets: 0, 1 0 0 1;
+    -fx-background-radius: 12 0 0 0, 11 0 0 0;
+}
+
+#state-machine-drawer .drawer-corner-right {
+    -fx-background-color: -afx-line, -afx-panel;
+    -fx-background-insets: 0, 1 1 0 0;
+    -fx-background-radius: 0 12 0 0, 0 11 0 0;
+}
+
+#state-machine-drawer .drawer-top-middle {
+    -fx-background-color: -afx-line, -afx-panel;
+    -fx-background-insets: 0, 1 0 0 0;
+}
+
+.state-machine-graph-scroll > .scroll-bar > .thumb {
+    -fx-background-radius: 0;
+}
+
+#state-machine-drawer > .drawer > .top > .header > .title-label {
+    -fx-text-fill: -afx-fg;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-graphic-text-gap: 6;
+}
+
+#state-machine-drawer > .drawer > .top > .header {
+    -fx-padding: 3 0;
+}
+
+#state-machine-drawer > .drawer > .top > .drag-handle > .handle > .separator {
+    -fx-padding: 0;
+    -fx-min-height: 2;
+    -fx-pref-height: 2;
+    -fx-max-height: 2;
+}
+
+#state-machine-drawer > .drawer > .top > .drag-handle > .handle > .separator > .line {
+    -fx-border-color: -afx-line transparent transparent transparent;
+}
+
+#state-machine-drawer > .drawer > .top > .header > .tool-bar > .container > .button {
+    -fx-background-color: -afx-panel-alt;
+    -fx-text-fill: -afx-fg;
+    -fx-font-size: 11px;
+    -fx-font-weight: normal;
+    -fx-translate-y: 0;
+    -fx-padding: 3 8;
+    -fx-background-radius: 3;
+}
+
+#state-machine-drawer > .drawer > .top > .header > .tool-bar > .container > .button:hover {
+    -fx-background-color: -afx-hover;
+}
+
+.state-machine-toolbar {
+    -fx-padding: 7 9;
+    -fx-background-color: -afx-panel;
+    -fx-background-radius: 7;
+    -fx-border-color: -afx-line;
+    -fx-border-radius: 7;
+    -fx-effect: dropshadow(gaussian, -afx-shadow, 10, 0, 0, 2);
+}
+
+.state-machine-transition-prompt {
+    -fx-padding: 14;
+    -fx-background-color: -afx-panel;
+    -fx-background-radius: 8;
+    -fx-border-color: -afx-line;
+    -fx-border-radius: 8;
+    -fx-effect: dropshadow(gaussian, -afx-shadow, 16, 0, 0, 3);
+}
+
+.state-machine-graph {
+    -fx-background-color: -afx-canvas;
+}
+
+.state-machine-graph-scroll {
+    -fx-border-color: -afx-line;
+    -fx-border-width: 1;
+}
+
+.state-machine-marquee {
+    -fx-fill: -afx-accent;
+    -fx-stroke: -afx-accent;
+    -fx-opacity: 0.25;
+}
+
+.state-machine-node {
+    -fx-background-color: -afx-panel;
+    -fx-border-color: -afx-line;
+    -fx-border-width: 1;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 10 12;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, -afx-shadow, 10, 0, 0, 3);
+}
+
+.state-machine-node.initial {
+    -fx-border-color: -afx-accent;
+}
+
+.state-machine-node:selected {
+    -fx-border-color: -afx-accent;
+    -fx-border-width: 2;
+}
+
+.state-machine-node-title {
+    -fx-text-fill: -afx-fg;
+    -fx-font-weight: bold;
+}
+
+.state-machine-node-detail {
+    -fx-text-fill: -afx-muted;
+    -fx-font-size: 11px;
+}
+
+.state-machine-loop {
+    -fx-text-fill: -afx-muted;
+    -fx-font-size: 11px;
+}
+
+.state-machine-connector {
+    -fx-fill: -afx-panel-alt;
+    -fx-stroke: -afx-accent;
+    -fx-stroke-width: 2;
+    -fx-cursor: crosshair;
+}
+
+.state-machine-connector:hover {
+    -fx-fill: -afx-accent;
+}
+
+.state-machine-transition-preview {
+    -fx-stroke: -afx-accent;
+    -fx-stroke-width: 2;
+    -fx-stroke-dash-array: 5 4;
+}
+
+.state-machine-edge-line {
+    -fx-fill: transparent;
+    -fx-stroke: -afx-muted;
+    -fx-stroke-width: 2;
+}
+
+.state-machine-edge-arrow, .state-machine-edge-label {
+    -fx-fill: -afx-fg;
+}
+
+.state-machine-edge:selected .state-machine-edge-line {
+    -fx-stroke: -afx-accent;
+}
+
+.state-machine-edge:selected .state-machine-edge-arrow,
+.state-machine-edge:selected .state-machine-edge-label {
+    -fx-fill: -afx-accent;
+}
+
+.state-machine-message {
+    -fx-text-fill: -afx-muted;
+}
+
+.state-machine-status {
+    -fx-background-color: -afx-panel;
+    -fx-background-radius: 5;
+    -fx-padding: 5 8;
+    -fx-font-size: 11px;
+}
+
 .info-center-view {
     -fx-control-inner-background: -afx-panel;
     -fx-control-inner-background-alt: -afx-panel-alt;
@@ -2210,12 +2397,30 @@
 /* about */
 
 .editor-dialogs .about {
-    -fx-spacing: 16;
+    -fx-spacing: 10;
     -fx-alignment: top-left;
 }
 
-.editor-dialogs .about-text {
-    -fx-spacing: 2;
+.editor-dialogs .about-logo {
+    -fx-background-color: white;
+    -fx-background-radius: 6;
+    -fx-padding: 10 14;
+    -fx-alignment: center-left;
+    -fx-max-width: 220;
+}
+
+.editor-dialogs .about-links {
+    -fx-alignment: center-left;
+}
+
+.editor-dialogs .about-links .hyperlink {
+    -fx-padding: 0;
+}
+
+.editor-dialogs .about-copyright,
+.editor-dialogs .about-link-status {
+    -fx-text-fill: -afx-muted;
+    -fx-font-size: 11px;
 }
 
 .editor-dialogs .about-name {
@@ -2226,13 +2431,13 @@
 
 .editor-dialogs .about-version {
     -fx-text-fill: -afx-fg;
-    -fx-padding: 0 0 8 0;
+    -fx-padding: 0;
 }
 
 .editor-dialogs .about-runtime {
     -fx-text-fill: -afx-muted;
     -fx-font-size: 11px;
-    -fx-padding: 8 0 0 0;
+    -fx-padding: 0 0 4 0;
 }
 
 /* import warnings */

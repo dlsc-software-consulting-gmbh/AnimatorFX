@@ -41,7 +41,7 @@ See the [README](../README.md#quick-start) for Maven wrapper, packaging, and sam
 | **Timeline** | Arrange layers on the left. On the right, scrub the ruler, edit keyframes, trim layer bars, and place markers and cues. |
 | **Status bar** | Check document size, selection, and autosave state. |
 
-> **Start with a sample.** Use **File → Open…** to open `samples/animations/success.afx`. Press **Space** to preview it, then drag the playhead to see how its layers and keyframes work together.
+> **Start with a sample.** Use **File → Open…** to open `animatorfx-samples/animations/success.afx`. Press **Space** to preview it, then drag the playhead to see how its layers and keyframes work together.
 
 Toolbar playback looping is enabled by default. Switch off **loop** to play the animation once.
 
@@ -137,6 +137,29 @@ Requests share project structure, layer names, text, selection, playhead and rec
 - **Slot:** a named placeholder for a JavaFX node. Choose the **Slot** tool (**K**), drag a rectangle, and give it a unique name such as `title`. Animate the slot just like a visual layer. Use the same name when you bind the node in Java.
 - **Live element:** select one unlocked visual layer and set **Layer → Export name**, such as `greeting`. This exposes the authored layer to your application without replacing it with a slot. Export names must be unique throughout the document, including nested groups; they are separate from display names and internal IDs. An empty export name keeps a layer private, and duplicated or pasted copies start without exports. See [Interact with an authored element](#interact-with-an-authored-element).
 
+### Author an interactive state machine
+
+1. Create a marker for each animation range you want a state to play.
+2. Choose **View → State Machines** and click **New Machine**. Rename it in the inspector and
+   click **Rename**. The first state uses the first marker.
+3. Select a state in the graph or the state list. Set its name, marker, and whether it loops;
+   check **Initial state** for the state to enter when the machine starts. Click **Apply State**.
+   Use **Add State** to create more, and drag nodes to arrange the graph.
+4. Select a source state, choose a target and enter an event name, then click **Add Transition**.
+   Leave the event empty to transition when a non-looping state's marker finishes. Select an
+   arrow or an item in **Transitions** to edit or delete it.
+5. Resolve any missing-marker or duplicate-transition message in the inspector. Use **Undo** and
+   **Redo** for graph changes, and **Canvas** to return to the animation.
+
+Machines and graph positions are saved in `.afx`. Lottie export omits them and reports a warning.
+Your application supplies events; a state change immediately interrupts the current marker.
+
+For a complete example, open `animatorfx-samples/animations/download-workflow.afx` and choose **View →
+State Machines**. Its six states have different visuals and markers. In the sample application,
+**Download state machine** lets you start, pause, resume, simulate failure, retry, and reset while
+showing the current state and most recent transition. Connecting and downloading advance on
+completion; resuming starts the download animation again.
+
 ## 4. Add sound
 
 Use an **audio layer** for a clip that must follow timeline time, such as narration or music. Use a **cue** for a one-shot sound, such as a click or completion chime.
@@ -227,11 +250,18 @@ module com.example.app {
 }
 ```
 
-Save the animation to `src/main/resources/animations/slide.afx` in your application. For an existing sample instead, copy `samples/animations/success.afx` there as `slide.afx`. Keep it as an `.afx` archive; do not extract its assets. If your Maven build filters resources, exclude `.afx` files from filtering and copy them unchanged.
+Save the animation to `src/main/resources/animations/slide.afx` in your application. For an existing sample instead, copy `animatorfx-samples/animations/success.afx` there as `slide.afx`. Keep it as an `.afx` archive; do not extract its assets. If your Maven build filters resources, exclude `.afx` files from filtering and copy them unchanged.
 
 > **Building the module path by hand?** Include `javafx.media` even for silent animations. It is a dependency of the player; Maven resolves it automatically.
 
-![JavaFX sample application displaying five animations and playback controls](images/sample-app.png)
+Choose **View → Samples and Demos…** to open the bundled sample application, which lists animations
+and interactive demos with static thumbnail previews in one launcher. Select an entry
+and click **Run Sample**, double-click it, or press Enter. Each opening creates an independent
+window. Mute and volume are shared, as is the backdrop where applicable; closing the launcher
+closes its demo windows. Click **Open in AnimatorFX** to open the sample's animation in the
+editor as a new, unsaved document; saving asks for a file name.
+
+![JavaFX sample application launcher](images/sample-app.png)
 
 *Figure 3. The sample JavaFX application plays `.afx` files without loading the editor.*
 
@@ -303,6 +333,26 @@ Use JavaFX's application thread to configure and control the view. A view pauses
 
 If the animation has a marker named `intro`, replace `view.play()` with `view.playMarker("intro")`. A marker plays just its range and respects cycle count and auto-reverse. Use an exact name: an unknown marker raises `IllegalArgumentException`. The underlying `AnimationPlayer`, available through `view.getPlayer()`, exposes `setOnFinished` and `setOnMarkerReached`.
 
+### Run a state machine
+
+After loading an animation containing a machine named `button`, retrieve it and send it events:
+
+```java
+// Imports: com.dlsc.animatorfx.model.StateMachine,
+//          com.dlsc.animatorfx.player.StateMachineController
+StateMachine machine = view.getAnimation().animation().stateMachines().stream()
+        .filter(m -> m.name().equals("button")).findFirst().orElseThrow();
+StateMachineController controller = new StateMachineController(view.getPlayer(), machine);
+controller.start();
+controller.send("click"); // an unmatched event is ignored
+// When the machine is no longer needed:
+controller.stop();
+```
+
+The controller runs on the JavaFX application thread, validates its markers on start, and directs
+the player until stopped. A non-looping state may transition on completion. Stop the controller
+before controlling the player directly; replacing the animation also stops it.
+
 ### Interact with an authored element
 
 A **live element** lets your application interact with existing animated artwork instead of supplying its own node in a slot.
@@ -337,11 +387,11 @@ interactive artwork. Use slots below for application-owned controls.
 
 Overrides customize playback without changing the saved `.afx` document. They remain on the handle while its export is absent and apply again when it returns. A replacement layer of another type ignores unsupported overrides. Visibility changes the layer's own visibility, including its active interval, but cannot overcome hidden parents, clipping or zero opacity. Looking up an element before loading a document raises `IllegalStateException`.
 
-Run the sample application's **Live elements demo** for a complete example. It loads `samples/animations/live-elements.afx`: click the animated circle to change its fill and greeting, toggle the sparkle's visibility, and reset the overrides. The implementation is in `LiveElementsDemo`.
+Run the sample application's **Live elements** demo for a complete example. It loads `animatorfx-samples/animations/live-elements.afx`: click the animated circle to change its fill and greeting, toggle the sparkle's visibility, and reset the overrides. The implementation is in `LiveElementsDemo`.
 
 ### Put a JavaFX node into the animation
 
-Use an **embedded binding** when the animation should own the node's placement. For example, package `samples/animations/card.afx` as `src/main/resources/animations/card.afx`. In your `start` method, load it in place of `slide.afx` and bind these nodes before playback:
+Use an **embedded binding** when the animation should own the node's placement. For example, package `animatorfx-samples/animations/card.afx` as `src/main/resources/animations/card.afx`. In your `start` method, load it in place of `slide.afx` and bind these nodes before playback:
 
 ```java
 // Imports: javafx.scene.control.Label and javafx.scene.control.Button
@@ -353,7 +403,7 @@ The nodes become children of the animation view, take the slot's transform, and 
 
 ### Animate a node that is already in your layout
 
-Use an **in-place binding** when the application should keep ownership of the node's layout. Package `samples/animations/attention.afx` under `src/main/resources/animations/`. With an existing `button` in your layout, run this code on the JavaFX application thread:
+Use an **in-place binding** when the application should keep ownership of the node's layout. Package `animatorfx-samples/animations/attention.afx` under `src/main/resources/animations/`. With an existing `button` in your layout, run this code on the JavaFX application thread:
 
 ```java
 // Import: com.dlsc.animatorfx.player.AnimationPlayer
@@ -372,7 +422,7 @@ For views with several in-place slots, `view.autoBind(root)` matches slot names 
 
 > **Generate a starting point.** Open **Document → Copy Java Snippet** to copy loading, slot, and marker calls for the active document. Adjust the resource path and supply the actual nodes from your application.
 
-See the [sample application](../samples/animatorfx-sample-app) for a complete application with both binding modes.
+See the [sample application](../animatorfx-samples) for a complete application with both binding modes.
 
 ## 7. Shortcuts and troubleshooting
 
@@ -406,4 +456,4 @@ scrolling and **Space** + drag. The scrollbars hide again when the artboard fits
 | Sound is missing | Check the editor or view mute state, clip range and volume, and playback direction. Confirm platform codec support and that `javafx.media` is on the module path. |
 | A cue did not fire | Play forward across its time instead of seeking past it. If playing a marker, place the cue inside that range or at its start. |
 
-**More information:** [AnimatorFX project documentation](../README.md) · [Sample `.afx` files](../samples/animations)
+**More information:** [AnimatorFX project documentation](../README.md) · [Sample `.afx` files](../animatorfx-samples/animations)

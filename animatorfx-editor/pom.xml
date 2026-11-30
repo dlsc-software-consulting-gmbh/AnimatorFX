@@ -78,6 +78,10 @@
             <artifactId>animatorfx-import</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.dlsc.animatorfx</groupId>
+            <artifactId>animatorfx-samples</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>
         </dependency>
@@ -196,6 +200,69 @@
         </resources>
         <plugins>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>${maven-dependency-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>about-dependency-notices</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>unpack-dependencies</goal>
+                        </goals>
+                        <configuration>
+                            <includeScope>runtime</includeScope>
+                            <excludeGroupIds>com.dlsc.animatorfx</excludeGroupIds>
+                            <includes>META-INF/LICENSE*,META-INF/NOTICE*,LICENSE*,NOTICE*</includes>
+                            <useSubDirectoryPerArtifact>true</useSubDirectoryPerArtifact>
+                            <outputDirectory>${project.build.directory}/about-notices</outputDirectory>
+                            <markersDirectory>${project.build.directory}/about-notices-markers</markersDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>${maven-antrun-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>about-clean-notices</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <delete dir="${project.build.directory}/about-notices"/>
+                                <delete dir="${project.build.directory}/about-notices-markers"/>
+                                <delete dir="${project.build.outputDirectory}/animatorfx-notices"/>
+                            </target>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>about-bundle-notices</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <pathconvert property="about.notice.paths" pathsep="&#10;" dirsep="/">
+                                    <fileset dir="${project.build.directory}/about-notices"/>
+                                    <map from="${project.build.directory}/about-notices/" to=""/>
+                                </pathconvert>
+                                <echo file="${project.build.outputDirectory}/animatorfx-notice-index.txt"
+                                      message="${about.notice.paths}"/>
+                                <copy todir="${project.build.outputDirectory}/animatorfx-notices">
+                                    <fileset dir="${project.build.directory}/about-notices"/>
+                                </copy>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <groupId>org.openjfx</groupId>
                 <artifactId>javafx-maven-plugin</artifactId>
                 <configuration>
@@ -207,6 +274,31 @@
                     </options>
                     <commandlineArgs>${animatorfx.args}</commandlineArgs>
                 </configuration>
+            </plugin>
+            <!-- Keep packaging steps in dependency-copy, preparation, jlink/jpackage, license order. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>${exec-maven-plugin.version}</version>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>license-maven-plugin</artifactId>
+                <version>2.9.0</version>
+                <executions>
+                    <execution>
+                        <id>about-dependency-inventory</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>add-third-party</goal>
+                        </goals>
+                        <configuration>
+                            <includedScopes>compile,runtime</includedScopes>
+                            <excludedGroups>com\.dlsc\.animatorfx</excludedGroups>
+                            <thirdPartyFilename>animatorfx-third-party.txt</thirdPartyFilename>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

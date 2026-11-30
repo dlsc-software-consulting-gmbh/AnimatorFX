@@ -5,11 +5,11 @@ import javafx.scene.Group;
 import javafx.scene.shape.Line;
 
 /**
- * The grid behind the artboard. Its lines sit on document coordinates and move with the pan, but
+ * A viewport grid. Its lines sit on document coordinates and move with the pan, but
  * they are drawn in view pixels, one pixel wide at any zoom, and the spacing adapts so the lines
  * neither crowd nor thin out. Every fifth line is a major line.
  */
-final class CanvasGrid extends Group {
+public final class CanvasGrid extends Group {
 
     private static final double[] STEPS = {1, 2, 5, 10, 20, 50, 100, 200, 500, 1000};
     private static final double MIN_SPACING = 16;
@@ -22,14 +22,15 @@ final class CanvasGrid extends Group {
     private double lastZoom = -1;
     private Vec2 lastOrigin;
 
-    CanvasGrid() {
+    /** Creates a mouse-transparent grid. */
+    public CanvasGrid() {
         setManaged(false);
         setMouseTransparent(true);
         getChildren().addAll(minor, major);
     }
 
     /** The distance between two lines in document pixels at the zoom. */
-    static double step(double zoom) {
+    public static double step(double zoom) {
         for (double step : STEPS) {
             if (step * zoom >= MIN_SPACING) {
                 return step;
@@ -38,7 +39,15 @@ final class CanvasGrid extends Group {
         return STEPS[STEPS.length - 1];
     }
 
-    void update(double width, double height, Vec2 origin, double zoom) {
+    /**
+     * Updates the grid for a viewport size, document origin and zoom.
+     *
+     * @param width viewport width in pixels
+     * @param height viewport height in pixels
+     * @param origin document origin in viewport pixels
+     * @param zoom view pixels per document pixel
+     */
+    public void update(double width, double height, Vec2 origin, double zoom) {
         if (width == lastWidth && height == lastHeight && zoom == lastZoom && origin.equals(lastOrigin)) {
             return;
         }
@@ -46,6 +55,8 @@ final class CanvasGrid extends Group {
         lastHeight = height;
         lastZoom = zoom;
         lastOrigin = origin;
+        int previousMinorCount = minor.getChildren().size();
+        int previousMajorCount = major.getChildren().size();
         int minorCount = 0;
         int majorCount = 0;
         double spacing = step(zoom) * zoom;
@@ -63,6 +74,10 @@ final class CanvasGrid extends Group {
         }
         minor.getChildren().remove(minorCount, minor.getChildren().size());
         major.getChildren().remove(majorCount, major.getChildren().size());
+        // Lines can be added during layout, after the pulse's CSS pass.
+        if (getScene() != null && (minorCount > previousMinorCount || majorCount > previousMajorCount)) {
+            applyCss();
+        }
     }
 
     private void line(Group group, int index, double x1, double y1, double x2, double y2) {

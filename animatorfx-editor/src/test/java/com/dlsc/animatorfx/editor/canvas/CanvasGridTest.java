@@ -22,6 +22,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Exercises the Metal limit with test JVM flags {@code -Dprism.order=mtl -Dprism.maxTextureSize=1024}. */
@@ -101,6 +102,39 @@ class CanvasGridTest {
             grid.update(120, 80, new Vec2(3, -7), 2);
             assertTrue(grid.getBoundsInLocal().getMaxX() <= 121);
             assertTrue(grid.getBoundsInLocal().getMaxY() <= 81);
+        }).get();
+    }
+
+    @Test
+    void newlyCreatedGridLinesAreStyledDuringLayout() throws Exception {
+        WaitForAsyncUtils.asyncFx(() -> {
+            CanvasGrid grid = new CanvasGrid();
+            Pane root = new Pane(grid) {
+                @Override
+                protected void layoutChildren() {
+                    grid.update(getWidth(), getHeight(), Vec2.ZERO, 1);
+                }
+            };
+            root.setStyle("-afx-grid: rgb(48, 96, 144);");
+            Scene scene = new Scene(root, 100, 100);
+            scene.getStylesheets().add(CanvasGrid.class
+                    .getResource("/com/dlsc/animatorfx/editor/editor.css").toExternalForm());
+            root.resize(100, 100);
+            root.applyCss();
+            root.layout();
+            int initialCount = grid.lookupAll(".canvas-grid").size();
+            root.resize(160, 140);
+            root.applyCss();
+            root.layout();
+            var lines = grid.lookupAll(".canvas-grid");
+            assertTrue(lines.size() > initialCount);
+            for (var node : lines) {
+                Shape line = (Shape) node;
+                assertEquals(Color.rgb(48, 96, 144), line.getStroke(),
+                        "lines added after the CSS pass must not flash black");
+                assertEquals(line.getStyleClass().contains("canvas-grid-major") ? 1 : 0.55,
+                        line.getOpacity(), 0.001);
+            }
         }).get();
     }
 }

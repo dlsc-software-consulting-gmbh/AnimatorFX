@@ -10,9 +10,9 @@
     <file url="file://$PROJECT_DIR$/animatorfx-model/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/animatorfx-player/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/animatorfx-player/src/main/resources" charset="UTF-8" />
-    <file url="file://$PROJECT_DIR$/samples/animations" charset="UTF-8" />
-    <file url="file://$PROJECT_DIR$/samples/animatorfx-sample-app/src/main/java" charset="UTF-8" />
-    <file url="file://$PROJECT_DIR$/samples/animatorfx-sample-app/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/animatorfx-samples/animations" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/animatorfx-samples/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/animatorfx-samples/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/src/main/resources" charset="UTF-8" />
   </component>
