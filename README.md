@@ -100,8 +100,8 @@ animations it creates inside JavaFX applications.
 | `animatorfx-model` | `com.dlsc.animatorfx.model` | Immutable document model, interpolation, easing, `.afx` reader and writer | `java.base` |
 | `animatorfx-player` | `com.dlsc.animatorfx.player` | Evaluator, renderer, `AnimationPlayer`, `AnimationView`, slot binding, sound | model, `javafx.controls`, `javafx.media` |
 | `animatorfx-import` | `com.dlsc.animatorfx.importer` | SVG, Lottie and FXML importers, Lottie export | model, `javafx.fxml` |
-| `animatorfx-editor` | `com.dlsc.animatorfx.editor` | The authoring tool | model, player, import, `javafx.media`, `java.desktop`, AtlantaFX, Ikonli, GemsFX |
-| `animatorfx-sample-app` | `com.dlsc.animatorfx.sample` | Sample application (in `samples/`) | player |
+| `animatorfx-editor` | `com.dlsc.animatorfx.editor` | The authoring tool | model, player, import, sample app, `javafx.media`, `java.desktop`, AtlantaFX, Ikonli, GemsFX |
+| `animatorfx-samples` | `com.dlsc.animatorfx.samples` | Sample application, bundled with the editor | player |
 
 Group id `com.dlsc.animatorfx`, version `1.0-SNAPSHOT`.
 
@@ -139,7 +139,7 @@ mvn clean install
 mvn -pl animatorfx-editor javafx:run
 
 # run the sample application
-mvn -pl samples/animatorfx-sample-app javafx:run
+mvn -pl animatorfx-samples javafx:run
 
 # package the editor as a native application image
 mvn -Ppackage -pl animatorfx-editor -am package
@@ -152,7 +152,7 @@ Options for running the editor:
 
 ```bash
 mvn -pl animatorfx-editor javafx:run \
-    -Danimatorfx.args="$PWD/samples/animations/success.afx" \
+    -Danimatorfx.args="$PWD/animatorfx-samples/animations/success.afx" \
     -Danimatorfx.configDir=/path/to/a/scratch/dir
 ```
 
@@ -160,40 +160,50 @@ mvn -pl animatorfx-editor javafx:run \
 [Session and recovery](#session-and-recovery)).
 
 The sample application starts with its sound switched off with
-`mvn -pl samples/animatorfx-sample-app javafx:run -Danimatorfx.sample.muted=true`.
+`mvn -pl animatorfx-samples javafx:run -Danimatorfx.sample.muted=true`.
 
 ### The sample application
 
-The **Interactive login demo** button opens a 1200×800 animation with real JavaFX form controls
-embedded in the `login-form` slot of `samples/animations/login.afx`. Sign in with
+Choose **View → Samples and Demos…** in AnimatorFX to open the bundled sample launcher, or run the
+sample application separately. The launcher lists the animations and interactive demos together with static thumbnail previews.
+Select an entry and click
+**Run Sample**, double-click it, or press Enter. Each opening creates an independent window,
+so multiple samples or multiple copies of the same sample can run at once. Mute and volume are
+shared, as is the backdrop where applicable; closing the launcher closes all demo windows.
+Inside AnimatorFX, **Open in AnimatorFX** opens the sample's animation as a new unsaved document
+for editing.
+
+**Interactive login** opens a 1200×800 animation with real JavaFX form controls
+embedded in the `login-form` slot of `animatorfx-samples/animations/login.afx`. Sign in with
 `demo@example.com` and `animatorfx`, or try the simulated forgotten-password and reset flow.
 The demo sends no email, contacts no server, and keeps password changes only until its window
 closes. The animation can also be opened in the editor; the interactive form is supplied by the
 sample application.
 
-The **Live elements demo** looks up exported layers in `samples/animations/live-elements.afx`
+**Live elements** looks up exported layers in `animatorfx-samples/animations/live-elements.afx`
 using `AnimationView.getElement()`. Click the animated circle to change its fill and the message,
 toggle the sparkle's visibility, and reset the overrides to the authored values. See
 `LiveElementsDemo` for the application code.
 
-The **State machine demo** loads the `download` machine from
-`samples/animations/download-workflow.afx`. **Start** begins connecting, then downloading.
+**Download state machine** loads the `download` machine from
+`animatorfx-samples/animations/download-workflow.afx`. **Start** begins connecting, then downloading.
 **Pause**, **Resume**, **Simulate Failure**, **Retry**, and **Reset** send events; resuming
 restarts the progress animation. The display shows the current state and last transition,
 including automatic transitions when an animation finishes. See `StateMachineDemo` for the
 Java code that loads the machine and sends events.
 
-To explore the same machine in the editor, open `samples/animations/download-workflow.afx` and choose
+To explore the same machine in the editor, open `animatorfx-samples/animations/download-workflow.afx` and choose
 **View → State Machines**. Select the states and arrows to inspect their markers and transitions;
 the triangle marks the initial state. Each state uses its own named timeline marker and visual.
 
 ![The sample application](docs/images/sample-app.png)
 
-`samples/animatorfx-sample-app` is a plain JavaFX window (Modena, no AtlantaFX) that depends on
-`animatorfx-player` and nothing else; a test and a Maven Enforcer rule keep it that way. Its
-transport row has a *Mute* check box and a volume slider, bound to the `muted` and `volume`
-properties of the views and of the player of the in-place demonstration, and it disposes its
-views when the window closes. It plays the files of `samples/animations`:
+`animatorfx-samples` depends on `animatorfx-player` and nothing else; a test and a Maven
+Enforcer rule keep it that way. When run separately it uses Modena; inside the editor it follows
+the editor's theme. The
+launcher shares sound settings with the players, and each window disposes its player when it
+closes. Animation windows also include transport, marker, mute and volume controls. It plays
+the files of `animatorfx-samples/animations`:
 
 | File | Shows |
 |---|---|
@@ -220,13 +230,13 @@ are generated there as well, from sine waves, and stored as 16-bit mono WAV; no 
 anywhere else is shipped. The other samples are silent. To write the files again:
 
 ```bash
-mvn -pl samples/animatorfx-sample-app test -Dtest=SampleFilesTest -Danimatorfx.samples.write=true
+mvn -pl animatorfx-samples test -Dtest=SampleFilesTest -Danimatorfx.samples.write=true
 ```
 
 To regenerate the separate interactive login scene:
 
 ```bash
-mvn -pl samples/animatorfx-sample-app test -Dtest=SampleFilesTest#loginSceneHasAStaggeredEntranceAndAnAmbientLoop -Danimatorfx.login.write=true
+mvn -pl animatorfx-samples test -Dtest=SampleFilesTest#loginSceneHasAStaggeredEntranceAndAnAmbientLoop -Danimatorfx.login.write=true
 ```
 
 ### Packaging
@@ -246,7 +256,7 @@ the tests have already run. The profile
 # macOS: start the packaged application
 open animatorfx-editor/target/dist/AnimatorFX.app
 # or, with a console and files to open
-animatorfx-editor/target/dist/AnimatorFX.app/Contents/MacOS/AnimatorFX "$PWD/samples/animations/success.afx"
+animatorfx-editor/target/dist/AnimatorFX.app/Contents/MacOS/AnimatorFX "$PWD/animatorfx-samples/animations/success.afx"
 ```
 
 To check that sound works inside a packaged image, start it with `--diagnose-audio`. It opens no
@@ -1148,9 +1158,8 @@ animatorfx-model/      document records, interpolation, easing, .afx I/O (no Jav
 animatorfx-player/     Evaluator, Renderer, AnimationPlayer, AnimationView, slot binding
 animatorfx-import/     SvgImporter, LottieImporter, FxmlImporter, LottieExporter
 animatorfx-editor/     the editor; src/package holds native icon assets and their conversion script
-samples/
+animatorfx-samples/    sample launcher and demos that embed the runtime only; generator in its test scope
   animations/          the sample .afx files
-  animatorfx-sample-app/  application that embeds the runtime only; generator in its test scope
 docs/
   images/              pictures of this README
   superpowers/specs/   the design documents (the editor and runtime, and audio support)

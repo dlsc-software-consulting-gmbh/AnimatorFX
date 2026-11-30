@@ -29,13 +29,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The files of {@code samples/animations} open in the editor. With
+ * The files of {@code animatorfx-samples/animations} open in the editor. With
  * {@code -Danimatorfx.screenshots=DIR} the success sample is also rendered in both themes to
  * {@code final-editor-dark.png} and {@code final-editor-light.png}.
  */
 class SamplesInEditorTest extends EditorUiTest {
 
-    private static final Path SAMPLES = Path.of("..", "samples", "animations");
+    private static final Path SAMPLES = Path.of("..", "animatorfx-samples", "animations");
 
     private EditorDocument open(String name) {
         EditorDocument opened = fx(() -> window.getFileActions().open(SAMPLES.resolve(name + ".afx"))).orElseThrow();

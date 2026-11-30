@@ -2,17 +2,21 @@ package com.dlsc.animatorfx.editor.ui;
 
 import com.dlsc.gemsfx.DialogPane;
 import javafx.animation.PauseTransition;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
@@ -21,6 +25,9 @@ import javafx.util.Duration;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.awt.Desktop;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -131,27 +138,139 @@ public final class SystemDialogs implements Dialogs {
         Label runtime = new Label("Java " + System.getProperty("java.version") + "  ·  JavaFX "
                 + System.getProperty("javafx.runtime.version"));
         runtime.getStyleClass().addAll("about-runtime", "mono");
-        VBox text = new VBox(name, version, description, runtime);
-        text.getStyleClass().add("about-text");
-        HBox content = new HBox(text);
+        HBox heading = new HBox(16, image("app-icon.png", 64), new VBox(2, name, version));
+        heading.setAlignment(Pos.CENTER_LEFT);
+        Label copyright = message("Copyright © 2026 DLSC Software & Consulting GmbH");
+        copyright.getStyleClass().add("about-copyright");
+        ImageView logo = image("dlsc-logo.png", 190);
+        logo.setId("about-company-logo");
+        StackPane logoBackground = new StackPane(logo);
+        logoBackground.getStyleClass().add("about-logo");
+        Label linkStatus = message("");
+        linkStatus.getStyleClass().add("about-link-status");
+        linkStatus.setManaged(false);
+        linkStatus.visibleProperty().bind(linkStatus.managedProperty());
+        HBox links = new HBox(12,
+                link("DLSC", "about-company-link", "https://www.dlsc.com", linkStatus),
+                link("Product website", "about-product-link",
+                        "https://dlsc-software-consulting-gmbh.github.io/AnimatorFX/", linkStatus),
+                link("GitHub", "about-repository-link", "https://github.com/dlemmermann/AnimatorFX", linkStatus));
+        links.getStyleClass().add("about-links");
+        Button licenses = new Button("Dependency Licenses");
+        licenses.setId("about-licenses");
+        VBox content = new VBox(heading, description, runtime, logoBackground, copyright, links, linkStatus, licenses);
         content.getStyleClass().add("about");
-        try (InputStream in = SystemDialogs.class.getResourceAsStream(RESOURCES + "app-icon.png")) {
-            if (in != null) {
-                ImageView icon = new ImageView(new Image(in));
-                icon.setFitWidth(64);
-                icon.setFitHeight(64);
-                icon.setSmooth(true);
-                content.getChildren().add(0, icon);
-            }
-        } catch (IOException e) {
-            // no icon then
-        }
+        StackPane dialogContent = new StackPane(content);
         ButtonType close = new ButtonType("Close", ButtonData.CANCEL_CLOSE);
-        DialogPane.Dialog<Void> dialog = layer.dialog(DialogPane.Type.INFORMATION, "About AnimatorFX", content,
-                QUESTION_WIDTH, List.of(close));
+        DialogPane.Dialog<Void> dialog = layer.dialog(DialogPane.Type.INFORMATION, "About AnimatorFX", dialogContent,
+                LIST_WIDTH, List.of(close));
+        licenses.setOnAction(event -> {
+            TextArea notices = new TextArea(dependencyLicenses());
+            notices.setId("dependency-licenses");
+            notices.setEditable(false);
+            notices.setWrapText(true);
+            notices.setPrefRowCount(16);
+            notices.getStyleClass().add("mono");
+            Button back = new Button("Back");
+            back.setId("about-back");
+            back.setOnAction(e -> {
+                dialogContent.getChildren().setAll(content);
+                licenses.requestFocus();
+            });
+            VBox licenseView = new VBox(12, message("Third-party dependencies and their licenses"), notices, back);
+            licenseView.getStyleClass().add("about-licenses");
+            dialogContent.getChildren().setAll(licenseView);
+            back.requestFocus();
+        });
         dialog.getStyleClass().add(DialogLayer.NO_ICON);
         dialog.setShowHeader(false);
         showMessage(dialog, close);
+    }
+
+    private static ImageView image(String name, double width) {
+        ImageView image = new ImageView();
+        try (InputStream in = SystemDialogs.class.getResourceAsStream(RESOURCES + name)) {
+            if (in != null) {
+                image.setImage(new Image(in));
+            }
+        } catch (IOException e) {
+            // The dialog remains usable without the image.
+        }
+        image.setFitWidth(width);
+        image.setPreserveRatio(true);
+        image.setSmooth(true);
+        return image;
+    }
+
+    private static Hyperlink link(String text, String id, String address, Label status) {
+        Hyperlink link = new Hyperlink(text);
+        link.setId(id);
+        link.setTooltip(new Tooltip(address));
+        link.setOnAction(event -> {
+            try {
+                if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+                    throw new UnsupportedOperationException();
+                }
+                Desktop.getDesktop().browse(URI.create(address));
+                status.setManaged(false);
+            } catch (IOException | UnsupportedOperationException | SecurityException ex) {
+                status.setText("Unable to open the browser. Visit " + address);
+                status.setManaged(true);
+            }
+        });
+        return link;
+    }
+
+    private static String dependencyLicenses() {
+        StringBuilder text = new StringBuilder("Third-party components are copyright their respective authors. "
+                + "See the project links for complete copyright and license details.\n\n");
+        String inventory = resourceText("/animatorfx-third-party.txt",
+                "The dependency inventory is unavailable in this build.");
+        text.append(inventory);
+        String index = resourceText("/animatorfx-notice-index.txt", "");
+        if (!index.isBlank()) {
+            text.append("\n\nCopyright and license notices included by dependencies:\n");
+            for (String path : index.lines().filter(line -> !line.isBlank()).toList()) {
+                text.append("\n--- ").append(path).append(" ---\n");
+                text.append(resourceText("/animatorfx-notices/" + path, "Notice unavailable."));
+                text.append('\n');
+            }
+        }
+        appendSupplement(text, inventory, "io.github.mkpaz:atlantafx-base:3.0.0",
+                "AtlantaFX 3.0.0", "atlantafx-3.0.0.txt",
+                "https://github.com/mkpaz/atlantafx/blob/v3.0.0/LICENSE");
+        appendSupplement(text, inventory, "com.knuddels:jtokkit:1.1.0",
+                "JTokkit 1.1.0", "jtokkit-1.1.0.txt",
+                "https://github.com/knuddelsgmbh/jtokkit/blob/1.1.0/LICENSE");
+        appendSupplement(text, inventory, "net.synedra:validatorfx:0.6.1",
+                "ValidatorFX 0.6.1", "validatorfx-0.6.1.txt",
+                "https://github.com/effad/ValidatorFX/blob/v0.6.1/LICENSE");
+        if (inventory.contains("org.openjfx:javafx-controls:27.")) {
+            text.append("\nOpenJFX source files contain individual copyright notices; for example, ")
+                    .append("javafx.scene.control.Button: Copyright (c) 2010, 2021, Oracle and/or its affiliates.\n")
+                    .append("https://github.com/openjdk/jfx/blob/jfx27/modules/javafx.controls/src/main/java/")
+                    .append("javafx/scene/control/Button.java\n");
+        }
+        appendSupplement(text, inventory, "org.openjfx:javafx-controls:27.",
+                "OpenJFX 27 GPLv2 with Classpath exception", "openjfx-27.txt",
+                "https://github.com/openjdk/jfx/blob/jfx27/LICENSE");
+        return text.toString();
+    }
+
+    private static void appendSupplement(StringBuilder text, String inventory, String dependency,
+                                         String title, String file, String source) {
+        if (inventory.contains(dependency)) {
+            text.append("\n--- ").append(title).append(" ---\n").append(source).append('\n');
+            text.append(resourceText(RESOURCES + "third-party/" + file, "Notice unavailable.")).append('\n');
+        }
+    }
+
+    private static String resourceText(String path, String fallback) {
+        try (InputStream in = SystemDialogs.class.getResourceAsStream(path)) {
+            return in == null ? fallback : new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return fallback;
+        }
     }
 
     @Override

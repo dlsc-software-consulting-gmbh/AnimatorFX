@@ -1,0 +1,60 @@
+.sample-stage {
+    -fx-background-color: #0f172a;
+}
+
+.sample-header {
+    -fx-padding: 6 12;
+    -fx-font-weight: bold;
+}
+
+.light .sample-stage {
+    -fx-background-color: #f8fafc;
+}
+
+.sample-stage #in-place-demo .label {
+    -fx-text-fill: white;
+}
+
+.light .sample-stage #in-place-demo .label {
+    -fx-text-fill: #1e293b;
+}
+
+.demo-title {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+
+.launcher-subtitle, .sample-description {
+    -fx-text-fill: -color-fg-muted;
+}
+
+.sample-name {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.sample-preview-frame {
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 1;
+    -fx-padding: 1;
+}
+
+.sample-launcher .list-cell {
+    -fx-padding: 10px 12px;
+}
+
+.sample-launcher .list-cell:filled:selected {
+    -fx-background-color: -color-cell-border, -color-cell-bg-selected;
+}
+
+.sample-launcher .list-view:focused .list-cell:filled:selected {
+    -fx-background-color: -color-cell-border, -color-cell-bg-selected-focused;
+}
+
+.sample-launcher .list-cell:filled:selected .label {
+    -fx-text-fill: -color-cell-fg-selected;
+}
+
+.sample-launcher .list-view:focused .list-cell:filled:selected .label {
+    -fx-text-fill: -color-cell-fg-selected-focused;
+}

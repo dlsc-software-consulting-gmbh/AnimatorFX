@@ -353,7 +353,8 @@ final class MenuBarFactory {
         Menu menu = new Menu("View");
         menu.setId("menu-view");
         menu.getItems().addAll(
-                preview, machines, new SeparatorMenuItem(),
+                preview, machines, item("menu-view-samples", "Samples and Demos…", null, window::showSamples),
+                new SeparatorMenuItem(),
                 item("menu-view-zoom-in", "Zoom In", shortcut(KeyCode.PLUS), canvas::zoomIn),
                 item("menu-view-zoom-out", "Zoom Out", shortcut(KeyCode.MINUS), canvas::zoomOut),
                 item("menu-view-zoom-fit", "Zoom to Fit", shortcut(KeyCode.DIGIT0), canvas::zoomToFit),

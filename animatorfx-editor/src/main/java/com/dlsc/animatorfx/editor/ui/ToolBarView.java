@@ -6,6 +6,7 @@ import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
@@ -30,6 +31,7 @@ public final class ToolBarView extends HBox {
     private final BooleanProperty muted = new SimpleBooleanProperty(this, "muted");
     private final BooleanProperty playing = new SimpleBooleanProperty(this, "playing");
     private final ObjectProperty<Runnable> onPlayPause = new SimpleObjectProperty<>(this, "onPlayPause");
+    private Runnable onStateMachines = () -> {};
 
     private final Label timecode = pill(new Label(), "timecode");
     private final Label frameRate = pill(new Label(), "fps");
@@ -82,6 +84,15 @@ public final class ToolBarView extends HBox {
 
         HBox left = new HBox();
         HBox right = new HBox();
+        Button stateMachines = new Button("State Models");
+        stateMachines.setId("open-state-machines");
+        stateMachines.getStyleClass().addAll("icon-button", "pill");
+        stateMachines.setFocusTraversable(false);
+        stateMachines.setTooltip(new Tooltip("State Models"));
+        stateMachines.disableProperty().bind(document.isNull());
+        stateMachines.setOnAction(event -> onStateMachines.run());
+        right.setAlignment(Pos.CENTER_RIGHT);
+        right.getChildren().add(stateMachines);
 
         // equal growth on both sides keeps the transport in the middle of the bar
         for (HBox side : new HBox[]{left, right}) {
@@ -93,6 +104,10 @@ public final class ToolBarView extends HBox {
 
         document.addListener((obs, oldDoc, newDoc) -> bind(newDoc));
         bind(null);
+    }
+
+    void setOnStateMachines(Runnable action) {
+        onStateMachines = action;
     }
 
     /**

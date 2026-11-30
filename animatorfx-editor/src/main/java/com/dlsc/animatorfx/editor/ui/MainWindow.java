@@ -21,6 +21,8 @@ import com.dlsc.animatorfx.editor.session.SessionStore;
 import com.dlsc.animatorfx.editor.timeline.TimelineView;
 import com.dlsc.animatorfx.player.AnimationPlayer;
 import com.dlsc.animatorfx.player.AnimationView;
+import com.dlsc.animatorfx.samples.SampleApp;
+import com.dlsc.animatorfx.samples.SampleBrowser;
 import com.dlsc.gemsfx.DialogPane;
 import javafx.application.ColorScheme;
 import javafx.application.Platform;
@@ -109,10 +111,12 @@ public final class MainWindow {
     private final StackPane timelineSlot = new StackPane(timelineView);
     private final SplitPane upperSplit = new SplitPane(canvasSlot, sideSlot);
     private final SplitPane mainSplit = new SplitPane();
+    private final StateMachineDrawer stateMachineDrawer = new StateMachineDrawer();
     private final BooleanProperty sidePanelVisible = new SimpleBooleanProperty(this, "sidePanelVisible", true);
     private final BooleanProperty timelineVisible = new SimpleBooleanProperty(this, "timelineVisible", true);
     private final MenuBar menuBar;
     private final List<Stage> playerPreviews = new ArrayList<>();
+    private Stage samplesWindow;
     private final Scene scene;
     private final SessionController session;
     private final Path aiSettings;
@@ -204,6 +208,7 @@ public final class MainWindow {
                 .then(ColorScheme.DARK).otherwise(ColorScheme.LIGHT));
         HeaderBar.systemButtonHeightProperty(stage).bind(header.heightProperty());
         toolBar = new ToolBarView();
+        toolBar.setOnStateMachines(this::showStateMachines);
 
         canvasSlot.setMinSize(0, 0);
         sideSlot.setMinWidth(220);
@@ -225,7 +230,13 @@ public final class MainWindow {
             menuBar.setPrefHeight(0);
             menuBar.setMaxHeight(0);
         }
-        BorderPane content = new BorderPane(mainSplit);
+        stateMachineDrawer.getChildren().add(0, mainSplit);
+        stateMachineDrawer.setDrawerTitle("State Machines");
+        stateMachineDrawer.setShowDrawerTitle(true);
+        stateMachineDrawer.setDrawerContent(stateMachineView);
+        stateMachineDrawer.setSidePadding(100);
+        stateMachineDrawer.setPreferencesKey("animatorfx.state-machine-drawer");
+        BorderPane content = new BorderPane(stateMachineDrawer);
         content.getStyleClass().add("main-window");
         content.setTop(new VBox(header, menuBar, toolBar, noticeBar));
         content.setBottom(statusBar);
@@ -241,7 +252,9 @@ public final class MainWindow {
                 canvasView.documentProperty(), sidePanel.documentProperty(), stateMachineView.documentProperty())) {
             view.bind(workspace.activeDocumentProperty());
         }
-        stateMachineView.setOnClose(() -> setCanvasContent(canvasView));
+        workspace.activeDocumentProperty().addListener((obs, oldDoc, newDoc) -> {
+            if (newDoc == null) stateMachineDrawer.setShowDrawer(false);
+        });
         workspace.activeDocumentProperty().addListener((obs, oldDoc, newDoc) -> bindTitle(newDoc));
         bindTitle(null);
         installCanvas();
@@ -297,7 +310,7 @@ public final class MainWindow {
             return false;
         }
         closed = true;
-        runShutdownSteps(List.of(this::closePlayerPreviews,
+        runShutdownSteps(List.of(this::closePlayerPreviews, this::closeSamples,
                 aiGenerationHistory::dispose, aiActions::dispose, aiChat::dispose,
                 canvasView::dispose, theme::dispose));
         return true;
@@ -339,14 +352,45 @@ public final class MainWindow {
         player.play();
     }
 
+    void showSamples() {
+        if (closed) return;
+        if (samplesWindow != null) {
+            samplesWindow.toFront();
+            samplesWindow.requestFocus();
+            return;
+        }
+        Stage samples = new Stage();
+        samples.initOwner(stage);
+        samples.getIcons().addAll(stage.getIcons());
+        SampleBrowser browser = SampleApp.show(samples);
+        browser.setOnOpenInEditor(file -> {
+            workspace.add(EditorDocument.imported(file));
+            stage.toFront();
+            stage.requestFocus();
+        });
+        samplesWindow = samples;
+        theme.install(samples.getScene());
+        HeaderBar.systemColorSchemeProperty(samples).bind(Bindings.when(theme.darkProperty())
+                .then(ColorScheme.DARK).otherwise(ColorScheme.LIGHT));
+        samples.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> {
+            theme.uninstall(samples.getScene());
+            samplesWindow = null;
+        });
+    }
+
+    private void closeSamples() {
+        if (samplesWindow != null) samplesWindow.close();
+    }
+
     void showStateMachines() {
         if (closed || workspace.getActiveDocument() == null) return;
         canvasView.pausePlayback();
-        setCanvasContent(stateMachineView);
+        stateMachineDrawer.setShowDrawer(true);
+        stateMachineView.requestFocus();
     }
 
     boolean isStateMachineShowing() {
-        return canvasSlot.getChildren().contains(stateMachineView);
+        return stateMachineDrawer.isShowDrawer();
     }
 
     private void closePlayerPreviews() {
@@ -623,7 +667,7 @@ public final class MainWindow {
             }
         });
         canvasView.setNotifier(noticeBar::show);
-        canvasView.setKeyboardTaken(this::isDialogShowing);
+        canvasView.setKeyboardTaken(() -> isDialogShowing() || isStateMachineShowing());
         timelineView.setNotifier(noticeBar::show);
         timelineView.setOnClose(() -> setTimelineVisible(false));
         sidePanel.setOnClose(() -> setSidePanelVisible(false));
@@ -674,7 +718,7 @@ public final class MainWindow {
      */
     private void installToolShortcuts() {
         scene.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
-            if (isDialogShowing() || event.isShortcutDown() || event.isControlDown() || event.isAltDown() || event.isMetaDown()
+            if (isDialogShowing() || isStateMachineShowing() || event.isShortcutDown() || event.isControlDown() || event.isAltDown() || event.isMetaDown()
                     || scene.getFocusOwner() instanceof TextInputControl || canvasView.blocksToolShortcuts()) {
                 return;
             }

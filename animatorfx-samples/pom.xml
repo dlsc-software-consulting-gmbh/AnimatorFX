@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.dlsc.animatorfx</groupId>
+        <artifactId>animatorfx-parent</artifactId>
+        <version>1.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>animatorfx-samples</artifactId>
+    <name>AnimatorFX Samples</name>
+    <description>Embeds the runtime (animatorfx-player) without any of the tooling.</description>
+
+    <properties>
+        <maven.compiler.release>${runtime.java.release}</maven.compiler.release>
+        <!-- animatorfx.sample.muted: the application starts with its sound off, so no test is audible.
+             java.desktop is read by the tests only (javax.sound.sampled checks the generated sounds). -->
+        <surefire.jvm.args>-Dglass.platform=Headless -Dtestfx.robot=glass -Dprism.order=sw -Djava.awt.headless=true -Danimatorfx.sample.muted=true --enable-native-access=javafx.graphics,javafx.media --add-exports javafx.graphics/com.sun.glass.ui=ALL-UNNAMED --add-exports javafx.graphics/com.sun.javafx.application=ALL-UNNAMED --add-opens javafx.graphics/com.sun.javafx.application=ALL-UNNAMED --add-modules java.desktop --add-reads com.dlsc.animatorfx.samples=java.desktop</surefire.jvm.args>
+        <!-- mvn test -Dtest=SampleFilesTest -Danimatorfx.samples.write=true regenerates animatorfx-samples/animations -->
+        <animatorfx.samples.dir>${project.basedir}/animations</animatorfx.samples.dir>
+        <!-- mvn javafx:run -Danimatorfx.sample.muted=true starts the application with its sound off -->
+        <animatorfx.sample.muted>false</animatorfx.sample.muted>
+    </properties>
+
+    <dependencies>
+        <!-- The only thing an application needs; it brings animatorfx-model and JavaFX. -->
+        <dependency>
+            <groupId>com.dlsc.animatorfx</groupId>
+            <artifactId>animatorfx-player</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testfx</groupId>
+            <artifactId>testfx-junit5</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- The sample animations live once, in animatorfx-samples/animations, and are copied next to the application classes. -->
+            <resource>
+                <directory>${animatorfx.samples.dir}</directory>
+                <targetPath>com/dlsc/animatorfx/samples/animations</targetPath>
+                <includes>
+                    <include>*.afx</include>
+                </includes>
+            </resource>
+        </resources>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>default-testCompile</id>
+                        <configuration>
+                            <compilerArgs>
+                                <arg>--add-modules</arg>
+                                <arg>java.desktop</arg>
+                                <arg>--add-reads</arg>
+                                <arg>com.dlsc.animatorfx.samples=java.desktop</arg>
+                            </compilerArgs>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <animatorfx.samples.dir>${animatorfx.samples.dir}</animatorfx.samples.dir>
+                        <animatorfx.readme>${project.basedir}/../README.md</animatorfx.readme>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <!-- In addition to the inherited "no third-party runtime dependencies" rule. -->
+                    <execution>
+                        <id>no-tooling</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <searchTransitive>true</searchTransitive>
+                                    <excludes>
+                                        <exclude>com.dlsc.animatorfx:animatorfx-editor</exclude>
+                                        <exclude>com.dlsc.animatorfx:animatorfx-import</exclude>
+                                        <exclude>io.github.mkpaz:*</exclude>
+                                        <exclude>org.kordamp.ikonli:*</exclude>
+                                        <exclude>com.dlsc.gemsfx:*</exclude>
+                                    </excludes>
+                                    <message>The sample application must depend on the runtime only: no editor, importer, AtlantaFX, Ikonli or GemsFX.</message>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.openjfx</groupId>
+                <artifactId>javafx-maven-plugin</artifactId>
+                <configuration>
+                    <mainClass>com.dlsc.animatorfx.samples/com.dlsc.animatorfx.samples.SampleApp</mainClass>
+                    <options>
+                        <option>--enable-native-access=javafx.graphics,javafx.media</option>
+                        <option>-Danimatorfx.sample.muted=${animatorfx.sample.muted}</option>
+                    </options>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -26,10 +26,13 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HeaderBar;
+import javafx.scene.paint.Color;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
@@ -57,6 +60,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -65,6 +69,85 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Smoke tests of the shell under the headless toolkit. Every window uses a temporary configuration directory.
  */
 class MainWindowTest {
+
+    @Test
+    void samplesOpenFromTheEditorAndCloseWithIt() {
+        MainWindow window = start();
+        run(() -> {
+            String previous = System.getProperty("animatorfx.sample.muted");
+            System.setProperty("animatorfx.sample.muted", "true");
+            try {
+                window.menuItem("menu-view-samples").fire();
+                Stage samples = Window.getWindows().stream().filter(Stage.class::isInstance).map(Stage.class::cast)
+                        .filter(stage -> stage.getOwner() == window.getStage()
+                                && "AnimatorFX Samples".equals(stage.getTitle())).findFirst().orElseThrow();
+                assertEquals(StageStyle.EXTENDED, samples.getStyle());
+                assertTrue(samples.isShowing());
+                assertNotNull(samples.getScene().lookup(".sample-header"));
+                assertNotNull(samples.getScene().lookup("#samples"));
+                ListView<?> sampleList = (ListView<?>) samples.getScene().lookup("#samples");
+                sampleList.getSelectionModel().select(0);
+                samples.getScene().getRoot().applyCss();
+                samples.getScene().getRoot().layout();
+                ListCell<?> selected = sampleList.lookupAll(".list-cell").stream().map(ListCell.class::cast)
+                        .filter(ListCell::isSelected).findFirst().orElseThrow();
+                javafx.scene.paint.Paint name = ((Label) selected.lookup(".sample-name")).getTextFill();
+                assertNotEquals(Color.WHITE, name);
+                assertEquals(name, ((Label) selected.lookup(".sample-description")).getTextFill());
+                window.menuItem("menu-view-samples").fire();
+                assertEquals(1, Window.getWindows().stream().filter(Stage.class::isInstance).map(Stage.class::cast)
+                        .filter(stage -> stage.getOwner() == window.getStage()
+                                && "AnimatorFX Samples".equals(stage.getTitle())).count());
+
+                ((Button) samples.getScene().lookup("#run-sample")).fire();
+                Stage demo = Window.getWindows().stream().filter(Stage.class::isInstance).map(Stage.class::cast)
+                        .filter(stage -> stage.getOwner() == samples).findFirst().orElseThrow();
+                AnimationView animation = (AnimationView) demo.getScene().lookup(".animation-view");
+                assertNotNull(animation);
+                assertTrue(demo.isShowing());
+                samples.close();
+                assertFalse(demo.isShowing());
+                assertEquals(AnimationPlayer.Status.STOPPED, animation.getStatus());
+
+                window.menuItem("menu-view-samples").fire();
+                Stage editing = Window.getWindows().stream().filter(Stage.class::isInstance).map(Stage.class::cast)
+                        .filter(stage -> stage.getOwner() == window.getStage()
+                                && "AnimatorFX Samples".equals(stage.getTitle())).findFirst().orElseThrow();
+                ListView<?> editList = (ListView<?>) editing.getScene().lookup("#samples");
+                editList.getSelectionModel().select(editList.getItems().indexOf("orbit"));
+                int documents = window.getWorkspace().getDocuments().size();
+                Button edit = (Button) editing.getScene().lookup("#open-sample-in-editor");
+                assertTrue(edit.isVisible());
+                edit.fire();
+                assertEquals(documents + 1, window.getWorkspace().getDocuments().size());
+                var sampleDocument = window.getWorkspace().getActiveDocument();
+                assertNull(sampleDocument.getPath());
+                assertEquals(com.dlsc.animatorfx.samples.Samples.load("orbit").animation(),
+                        sampleDocument.getAnimation());
+                assertTrue(editing.isShowing());
+                window.getWorkspace().remove(sampleDocument);
+                editing.close();
+                window.getWorkspace().remove(window.getWorkspace().getActiveDocument());
+                window.menuItem("menu-view-samples").fire();
+                Stage reopened = Window.getWindows().stream().filter(Stage.class::isInstance).map(Stage.class::cast)
+                        .filter(stage -> stage.getOwner() == window.getStage()
+                                && "AnimatorFX Samples".equals(stage.getTitle())).findFirst().orElseThrow();
+                assertNotSame(samples, reopened);
+                ListView<?> list = (ListView<?>) reopened.getScene().lookup("#samples");
+                list.getSelectionModel().select(list.getItems().indexOf("state-machine"));
+                ((Button) reopened.getScene().lookup("#run-sample")).fire();
+                Stage interactive = Window.getWindows().stream().filter(Stage.class::isInstance).map(Stage.class::cast)
+                        .filter(stage -> stage.getOwner() == reopened).findFirst().orElseThrow();
+                assertNotNull(interactive.getScene().lookup("#state-machine-view"));
+                window.shutdown();
+                assertFalse(reopened.isShowing());
+                assertFalse(interactive.isShowing());
+            } finally {
+                if (previous == null) System.clearProperty("animatorfx.sample.muted");
+                else System.setProperty("animatorfx.sample.muted", previous);
+            }
+        });
+    }
 
     @Test
     void playerPreviewLoopsAnUnsavedSnapshotWithItsAssetsWithoutMovingTheEditorPlayhead() throws Exception {
@@ -421,13 +504,15 @@ class MainWindowTest {
 
                 double previousRight = 0;
                 for (String id : List.of("transport-start", "transport-play", "transport-end", "timecode",
-                        "fps", "loop", "mute")) {
+                        "fps", "loop", "mute", "open-state-machines")) {
                     Node control = window.getToolBar().lookup("#" + id);
                     Bounds controlBounds = control.localToScene(control.getLayoutBounds());
                     assertTrue(controlBounds.getMinX() >= previousRight, mode + ": overlapping " + id);
                     assertTrue(controlBounds.getMaxX() <= window.getScene().getWidth(), mode + ": clipped " + id);
                     previousRight = controlBounds.getMaxX();
                 }
+                assertTrue(window.getScene().getWidth() - previousRight < 30,
+                        mode + ": state machine button is not at the right edge");
                 previousRight = right.getMinX();
                 for (String id : List.of("zoom-out", "zoom", "zoom-in", "zoom-actual-size", "zoom-fit",
                         "theme-toggle")) {
