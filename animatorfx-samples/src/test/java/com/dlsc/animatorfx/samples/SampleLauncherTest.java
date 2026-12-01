@@ -79,7 +79,7 @@ class SampleLauncherTest {
             assertNotNull(browser.lookup(".sample-header"));
             assertNull(browser.lookup(".launcher-title"));
             assertEquals(List.of("loader", "success", "morph", "card", "orbit",
-                    "in-place", "live-elements", "login", "state-machine"), browser.getList().getItems());
+                    "in-place", "live-elements", "login", "state-machine", "smart-home", "music-player"), browser.getList().getItems());
             assertTrue(Window.getWindows().stream().noneMatch(window -> window instanceof Stage stage
                     && stage.getOwner() == launcher));
         });

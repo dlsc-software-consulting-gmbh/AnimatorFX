@@ -219,6 +219,106 @@ class SampleAppTest {
     }
 
     @Test
+    void smartHomeModesDriveTheLightThermostatAndLockMachines() throws Exception {
+        Stage dialog = open("smart-home");
+        try {
+            MachineStack stack = Fx.call(() -> lookup(dialog.getScene().getRoot(), "#smart-home-stack",
+                    MachineStack.class));
+            Fx.run(() -> assertStates(stack, "light", "on", "thermostat", "idle", "lock", "unlocked", "mode", "home"));
+            assertStackedViewsShowOnlyTheirOwnWidget(stack, "light", "thermostat", "lock", "mode");
+
+            Fx.run(() -> lookup(dialog.getScene().getRoot(), "#mode-away", Button.class).fire());
+            await(() -> states(stack, "light", "off", "thermostat", "eco", "lock", "locked", "mode", "away"));
+            Fx.run(() -> assertEquals("Away", lookup(dialog.getScene().getRoot(), "#mode-state", Label.class).getText()));
+
+            Fx.run(() -> click(stack.getView("mode").getElement("mode-night")));
+            await(() -> states(stack, "light", "dimmed", "thermostat", "heating", "lock", "locked", "mode", "night"));
+
+            Fx.run(() -> lookup(dialog.getScene().getRoot(), "#lock-intrude", Button.class).fire());
+            await(() -> states(stack, "lock", "alarm"));
+
+            Fx.run(() -> lookup(dialog.getScene().getRoot(), "#mode-home", Button.class).fire());
+            await(() -> states(stack, "light", "on", "thermostat", "idle", "lock", "unlocked", "mode", "home"));
+
+            Fx.run(() -> click(stack.getView("light").getElement("light")));
+            await(() -> states(stack, "light", "off", "mode", "home"));
+            Path screenshots = Fx.screenshots();
+            if (screenshots != null) {
+                Fx.writePng(Fx.call(() -> Fx.snapshot(dialog.getScene().getRoot(), Color.TRANSPARENT)),
+                        screenshots.resolve("smart-home-window.png"));
+            }
+        } finally {
+            Fx.run(dialog::close);
+        }
+    }
+
+    @Test
+    void musicPlayerPlaybackSpinsTheVinylWhileTheLikeButtonIsIndependent() throws Exception {
+        Stage dialog = open("music-player");
+        try {
+            MachineStack stack = Fx.call(() -> lookup(dialog.getScene().getRoot(), "#music-player-stack",
+                    MachineStack.class));
+            Fx.run(() -> assertStates(stack, "playback", "paused", "vinyl", "stopped", "like", "idle"));
+            assertStackedViewsShowOnlyTheirOwnWidget(stack, "playback", "vinyl", "like");
+
+            Fx.run(() -> click(stack.getView("playback").getElement("playback")));
+            await(() -> states(stack, "playback", "playing", "vinyl", "spinning", "like", "idle"));
+
+            Fx.run(() -> lookup(dialog.getScene().getRoot(), "#music-like", Button.class).fire());
+            await(() -> states(stack, "like", "liked", "playback", "playing", "vinyl", "spinning"));
+
+            Fx.run(() -> lookup(dialog.getScene().getRoot(), "#music-play", Button.class).fire());
+            await(() -> states(stack, "playback", "paused", "vinyl", "stopped", "like", "liked"));
+            Path screenshots = Fx.screenshots();
+            if (screenshots != null) {
+                Fx.writePng(Fx.call(() -> Fx.snapshot(dialog.getScene().getRoot(), Color.TRANSPARENT)),
+                        screenshots.resolve("music-player-window.png"));
+            }
+        } finally {
+            Fx.run(dialog::close);
+        }
+    }
+
+    private static void assertStackedViewsShowOnlyTheirOwnWidget(MachineStack stack, String... machines)
+            throws Exception {
+        Fx.run(() -> {
+            for (int i = 0; i < machines.length; i++) {
+                AnimationView view = stack.getView(machines[i]);
+                assertEquals(i == 0 ? null : Boolean.FALSE, view.getElement("background").getVisible());
+                // only the bottom view may catch clicks outside the drawn widgets
+                assertEquals(i == 0, view.isPickOnBounds());
+                for (String other : machines) {
+                    assertEquals(other.equals(machines[i]) ? null : Boolean.FALSE,
+                            view.getElement(other).getVisible(), other + " in the view of " + machines[i]);
+                }
+            }
+        });
+    }
+
+    private static void assertStates(MachineStack stack, String... machinesAndStates) {
+        for (int i = 0; i < machinesAndStates.length; i += 2) {
+            assertEquals(machinesAndStates[i + 1], stack.getController(machinesAndStates[i]).getState(),
+                    machinesAndStates[i]);
+        }
+    }
+
+    private static boolean states(MachineStack stack, String... machinesAndStates) {
+        for (int i = 0; i < machinesAndStates.length; i += 2) {
+            if (!machinesAndStates[i + 1].equals(stack.getController(machinesAndStates[i]).getState())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void click(com.dlsc.animatorfx.player.AnimationElement element) {
+        assertNotNull(element.getNode(), element.getExportName());
+        element.getNode().fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0,
+                MouseButton.PRIMARY, 1, false, false, false, false,
+                true, false, false, false, false, false, null));
+    }
+
+    @Test
     void liveElementsDemoRespondsToClicksAndRestoresAuthoredValues() throws Exception {
         Fx.run(() -> {
             CheckBox dark = lookup(browser, "#dark", CheckBox.class);
