@@ -37,6 +37,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.DoubleFunction;
 import java.util.function.Function;
 
 /**
@@ -115,6 +116,8 @@ final class SampleGenerator {
         samples.put("state-machine", new AnimationFile(
                 success.animation().withName("state-machine").withStateMachines(List.of(machine)), success.assets()));
         samples.put("download-workflow", new SampleGenerator("download", 15.4).file(SampleGenerator::downloadWorkflow));
+        samples.put("smart-home", new SampleGenerator("smart-home", 9.2).file(SampleGenerator::smartHome));
+        samples.put("music-player", new SampleGenerator("music-player", 5.9).file(SampleGenerator::musicPlayer));
         return samples;
     }
 
@@ -223,6 +226,436 @@ final class SampleGenerator {
                 Stroke.Join.ROUND, 10, List.of(), Animatable.of(0.0));
         return new ShapeLayer(downloadBase(id, id, marker),
                 new Geometry.PathGeometry(Animatable.of(path)), none(), line, null);
+    }
+
+    private static final double GAP = 0.1;
+
+    /**
+     * A smart home dashboard with four state machines. Each machine owns an exported top-level
+     * group and its own markers; the mode machine coordinates the others in the demo.
+     */
+    private Animation smartHome() {
+        Map<String, Marker> light = segments("light", "on", 1.2, "turning-off", 0.8, "off", 1.2,
+                "turning-on", 0.8, "dimming", 0.8, "dimmed", 1.2, "brightening", 0.8, "fading-out", 0.8,
+                "glowing", 0.8);
+        Map<String, Marker> thermostat = segments("thermostat", "idle", 1.6, "heating", 1.6, "cooling", 1.6,
+                "eco", 1.6);
+        Map<String, Marker> lock = segments("lock", "unlocked", 1.2, "locking", 0.8, "locked", 1.2,
+                "unlocking", 0.8, "alarm", 1.2);
+        Map<String, Marker> mode = segments("mode", "home", 1.2, "away", 1.2, "night", 1.2);
+        String[] climates = {"idle", "heating", "cooling", "eco"};
+        String[] climateEvents = {"idle", "heat", "cool", "eco"};
+        List<String> climateTransitions = new ArrayList<>();
+        for (int i = 0; i < climates.length; i++) {
+            for (int j = 0; j < climates.length; j++) {
+                if (i != j) {
+                    climateTransitions.add(climates[i] + " " + climates[j] + " " + climateEvents[j]);
+                }
+            }
+            climateTransitions.add(climates[i] + " " + climates[(i + 1) % climates.length] + " next");
+        }
+        List<StateMachine> machines = List.of(
+                machine("light", light, List.of("on", "off", "dimmed"),
+                        "on turning-off off", "on turning-off toggle", "on dimming dim",
+                        "off turning-on on", "off turning-on toggle", "off glowing dim",
+                        "dimmed brightening on", "dimmed fading-out off", "dimmed fading-out toggle",
+                        "turning-off off", "turning-on on", "dimming dimmed", "brightening on",
+                        "fading-out off", "glowing dimmed"),
+                machine("thermostat", thermostat, List.of(climates), climateTransitions.toArray(String[]::new)),
+                machine("lock", lock, List.of("unlocked", "locked", "alarm"),
+                        "unlocked locking lock", "unlocked locking toggle", "locked unlocking unlock",
+                        "locked unlocking toggle", "locked alarm intrude", "alarm unlocking unlock",
+                        "alarm unlocking toggle", "locking locked", "unlocking unlocked"),
+                machine("mode", mode, List.of("home", "away", "night"),
+                        "home away away", "home night night", "away home home", "away night night",
+                        "night home home", "night away away"));
+
+        Layer background = new GroupLayer(base("background", "Background").withExportName("background"), List.of(
+                rect("background-card", 720, 440, 28, Transform.IDENTITY, solid("#0F172A")),
+                text("heading", "SMART HOME", 360, 36, 13, "#64748B")));
+
+        // light: one level from 0 (off) to 1 (on) drives the bulb, its glow and its rays
+        Map<String, double[]> level = values("on", v(1, 0.92, 1), "turning-off", v(1, 0), "off", v(0),
+                "turning-on", v(0, 1), "dimming", v(1, 0.35), "dimmed", v(0.35, 0.3, 0.35),
+                "brightening", v(0.35, 1), "fading-out", v(0.35, 0), "glowing", v(0, 0.35));
+        List<Layer> lightLayers = new ArrayList<>(List.of(
+                card("light-card", 40), text("light-title", "Living Room", 140, 92, 15, "#E2E8F0"),
+                new ShapeLayer(base("light-glow", "Glow").withOpacity(track(light, level, x -> 0.55 * x))
+                        .withTransform(centred(65, 65, 140, 190).withScale(
+                                track(light, level, x -> new Vec2(0.6 + 0.4 * x, 0.6 + 0.4 * x)))),
+                        new Geometry.Ellipse(Animatable.of(new Vec2(130, 130))), Animatable.of(solid("#FDE68A")),
+                        null, null),
+                new ShapeLayer(base("light-rays", "Rays").withOpacity(track(light, level, x -> x))
+                        .withTransform(Transform.at(140, 190).withScale(
+                                track(light, level, x -> new Vec2(0.8 + 0.2 * x, 0.8 + 0.2 * x)))),
+                        new Geometry.PathGeometry(Animatable.of(rays(8, 52, 64))), none(),
+                        stroke(Animatable.of(solid("#FDE68A")), 4, Stroke.Cap.ROUND), null),
+                circle("light-bulb", "Bulb", 76, centred(38, 38, 140, 190), solid("#475569")),
+                new ShapeLayer(base("light-lit", "Lit bulb").withOpacity(track(light, level, x -> x))
+                        .withTransform(centred(38, 38, 140, 190)),
+                        new Geometry.Ellipse(Animatable.of(new Vec2(76, 76))), Animatable.of(solid("#FACC15")),
+                        null, null),
+                rect("light-base", 30, 20, 5, Transform.at(125, 226), solid("#64748B"))));
+        lightLayers.addAll(statusTexts(light, 140, Map.of("on", "#FACC15", "turning-on", "#FACC15",
+                        "brightening", "#FACC15", "dimmed", "#FDE68A", "dimming", "#FDE68A", "glowing", "#FDE68A"),
+                "#94A3B8", "On", "Turning off", "Off", "Turning on", "Dimming", "Dimmed 35%", "Brightening",
+                "Turning off", "Dimming"));
+
+        // thermostat: a gauge with a gap at the bottom, one coloured arc and temperature per state
+        String[] climateColours = {"#94A3B8", "#F97316", "#38BDF8", "#34D399"};
+        double[] targets = {0.5, 0.75, 0.3, 0.2};
+        String[] temperatures = {"21°", "24°", "18°", "17°"};
+        List<Layer> climateLayers = new ArrayList<>(List.of(
+                card("thermostat-card", 260), text("thermostat-title", "Thermostat", 360, 92, 15, "#E2E8F0"),
+                new ShapeLayer(base("thermostat-track", "Track").withTransform(centred(65, 65, 360, 180)),
+                        new Geometry.Ellipse(Animatable.of(new Vec2(130, 130))), none(),
+                        stroke(Animatable.of(solid("#334155")), 12, Stroke.Cap.ROUND),
+                        new Trim(Animatable.of(0.0), Animatable.of(0.75), Animatable.of(0.625))),
+                text("thermostat-target", "TARGET", 360, 162, 11, "#94A3B8")));
+        for (int i = 0; i < climates.length; i++) {
+            Marker marker = thermostat.get(climates[i]);
+            double target = 0.75 * targets[i];
+            Animatable<Double> end = keys(key(marker.start(), target, SINE_IN_OUT),
+                    key((marker.start() + marker.end()) / 2, target - 0.03, SINE_IN_OUT),
+                    key(marker.end(), target, Easing.LINEAR));
+            climateLayers.add(new ShapeLayer(downloadBase("thermostat-" + climates[i] + "-arc", "Arc", marker)
+                    .withTransform(centred(65, 65, 360, 180)),
+                    new Geometry.Ellipse(Animatable.of(new Vec2(130, 130))), none(),
+                    stroke(Animatable.of(solid(climateColours[i])), 12, Stroke.Cap.ROUND),
+                    new Trim(Animatable.of(0.0), end, Animatable.of(0.625))));
+            climateLayers.add(downloadText("thermostat-" + climates[i] + "-temperature", temperatures[i],
+                    360, 196, 32, "#F8FAFC", marker.start(), marker.end()));
+        }
+        climateLayers.addAll(statusTexts(thermostat, 360, Map.of("heating", climateColours[1],
+                "cooling", climateColours[2], "eco", climateColours[3]), climateColours[0],
+                "Idle", "Heating", "Cooling", "Eco"));
+
+        // lock: the shackle drops into the body, whose colour follows the state; the alarm flashes
+        Map<String, double[]> open = values("unlocked", v(1), "locking", v(1, 0), "locked", v(0),
+                "unlocking", v(0, 1), "alarm", v(0));
+        Map<String, double[]> closed = values("unlocked", v(0), "locking", v(0, 1), "locked", v(1),
+                "unlocking", v(1, 0), "alarm", v(0));
+        Map<String, double[]> alarm = values("unlocked", v(0), "locking", v(0), "locked", v(0),
+                "unlocking", v(0), "alarm", v(1, 0.35, 1, 0.35, 1));
+        Marker alarmed = lock.get("alarm");
+        List<Layer> lockLayers = new ArrayList<>(List.of(
+                card("lock-card", 480), text("lock-title", "Front Door", 580, 92, 15, "#E2E8F0"),
+                new ShapeLayer(downloadBase("lock-alarm-ring", "Alarm ring", alarmed)
+                        .withOpacity(keys(key(alarmed.start(), 0.9, EASE_OUT), key(alarmed.end(), 0.0, Easing.LINEAR)))
+                        .withTransform(centred(60, 60, 580, 200).withScale(keys(
+                                key(alarmed.start(), new Vec2(0.8, 0.8), EASE_OUT),
+                                key(alarmed.end(), new Vec2(1.1, 1.1), Easing.LINEAR)))),
+                        new Geometry.Ellipse(Animatable.of(new Vec2(120, 120))), none(),
+                        stroke(Animatable.of(solid("#F43F5E")), 4, Stroke.Cap.ROUND), null),
+                new ShapeLayer(base("lock-shackle", "Shackle").withTransform(Transform.IDENTITY
+                        .withPosition(track(lock, open, x -> new Vec2(580, 176 - 16 * x)))),
+                        new Geometry.PathGeometry(Animatable.of(shackle())), none(),
+                        stroke(Animatable.of(solid("#CBD5E1")), 9, Stroke.Cap.ROUND), null),
+                rect("lock-body", 76, 58, 12, Transform.at(542, 172), solid("#475569")),
+                rect("lock-open", 76, 58, 12, Transform.at(542, 172), solid("#34D399"))
+                        .withBase(base("lock-open", "Open").withOpacity(track(lock, open, x -> x))
+                                .withTransform(Transform.at(542, 172))),
+                rect("lock-closed", 76, 58, 12, Transform.at(542, 172), solid("#60A5FA"))
+                        .withBase(base("lock-closed", "Closed").withOpacity(track(lock, closed, x -> x))
+                                .withTransform(Transform.at(542, 172))),
+                rect("lock-alarm", 76, 58, 12, Transform.at(542, 172), solid("#F43F5E"))
+                        .withBase(base("lock-alarm", "Alarm").withOpacity(track(lock, alarm, x -> x))
+                                .withTransform(Transform.at(542, 172))),
+                circle("lock-keyhole", "Keyhole", 14, centred(7, 7, 580, 195), solid("#0F172A")),
+                rect("lock-keyhole-slot", 5, 14, 2.5, Transform.at(577.5, 198), solid("#0F172A"))));
+        lockLayers.addAll(statusTexts(lock, 580, Map.of("unlocked", "#34D399", "unlocking", "#34D399",
+                "alarm", "#F43F5E"), "#60A5FA", "Unlocked", "Locking", "Locked", "Unlocking", "ALARM"));
+
+        // mode: a segmented control; each pill is exported so that it can be clicked
+        String[] modes = {"home", "away", "night"};
+        String[] modeTitles = {"Home", "Away", "Night"};
+        String[] modeColours = {INDIGO, AMBER, VIOLET};
+        List<Layer> modeLayers = new ArrayList<>(List.of(
+                rect("mode-track", 336, 48, 24, Transform.at(192, 360), solid("#1E293B"))));
+        for (int i = 0; i < modes.length; i++) {
+            Marker marker = mode.get(modes[i]);
+            modeLayers.add(new ShapeLayer(downloadBase("mode-" + modes[i] + "-highlight", "Highlight", marker)
+                    .withTransform(Transform.at(197 + i * 110, 365)),
+                    new Geometry.Rect(Animatable.of(new Vec2(106, 38)), Animatable.of(19.0)),
+                    Animatable.of(solid(modeColours[i])), null, null));
+        }
+        for (int i = 0; i < modes.length; i++) {
+            modeLayers.add(new GroupLayer(base("mode-" + modes[i] + "-pill", modeTitles[i])
+                    .withExportName("mode-" + modes[i]), List.of(
+                    rect("mode-" + modes[i] + "-hit", 106, 38, 19, Transform.at(197 + i * 110, 365),
+                            solid("#FFFFFF01")),
+                    text("mode-" + modes[i] + "-label", modeTitles[i], 250 + i * 110, 375, 15, "#F8FAFC"))));
+        }
+
+        List<Marker> markers = new ArrayList<>();
+        for (Map<String, Marker> segments : List.of(light, thermostat, lock, mode)) {
+            markers.addAll(segments.values());
+        }
+        return document(720, 440, markers, background,
+                widget("light", "Light", lightLayers), widget("thermostat", "Thermostat", climateLayers),
+                widget("lock", "Lock", lockLayers), widget("mode", "Mode", modeLayers))
+                .withStateMachines(machines);
+    }
+
+    /**
+     * A music player with three state machines: playback morphs its button and, in the demo,
+     * starts and stops the vinyl; the like button is independent.
+     */
+    private Animation musicPlayer() {
+        Map<String, Marker> playback = segments("playback", "paused", 1.2, "starting", 0.5, "playing", 1.2,
+                "stopping", 0.5);
+        Map<String, Marker> vinyl = segments("vinyl", "stopped", 1.2, "spin-up", 1.6, "spinning", 1.2,
+                "spin-down", 1.6);
+        Map<String, Marker> like = segments("like", "idle", 1.2, "burst", 0.9, "liked", 1.2, "unlike", 0.5);
+        List<StateMachine> machines = List.of(
+                machine("playback", playback, List.of("paused", "playing"),
+                        "paused starting play", "paused starting toggle", "playing stopping pause",
+                        "playing stopping toggle", "starting stopping pause", "starting stopping toggle",
+                        "stopping starting play", "stopping starting toggle", "starting playing", "stopping paused"),
+                machine("vinyl", vinyl, List.of("stopped", "spinning"),
+                        "stopped spin-up start", "spinning spin-down stop", "spin-up spin-down stop",
+                        "spin-down spin-up start", "spin-up spinning", "spin-down stopped"),
+                machine("like", like, List.of("idle", "liked"),
+                        "idle burst toggle", "liked unlike toggle", "burst liked", "unlike idle"));
+
+        Layer background = new GroupLayer(base("background", "Background").withExportName("background"), List.of(
+                new ShapeLayer(base("background-card", "Card"), new Geometry.Rect(
+                        Animatable.of(new Vec2(720, 400)), Animatable.of(28.0)),
+                        Animatable.of(linear(0, 0, 720, 400, "#1E1B4B", "#0F172A")), null, null),
+                text("now-playing", "NOW PLAYING", 520, 70, 13, "#A5B4FC"),
+                text("song", "Midnight Drive", 520, 98, 28, "#F8FAFC"),
+                text("artist", "The Keyframes", 520, 142, 16, "#CBD5E1")));
+
+        // playback: the play triangle morphs into the pause bars
+        PathData play = twoQuads(95, 70, 133, 95, 133, 145, 95, 170, 133, 95, 171, 120, 171, 120, 133, 145);
+        PathData pause = twoQuads(82, 72, 108, 72, 108, 168, 82, 168, 132, 72, 158, 72, 158, 168, 132, 168);
+        Marker starting = playback.get("starting");
+        Marker stopping = playback.get("stopping");
+        Marker playing = playback.get("playing");
+        Animatable<PathData> glyph = keys(key(0, play, Easing.HOLD),
+                key(starting.start(), play, SOFT_BACK_OUT), key(starting.end(), pause, Easing.HOLD),
+                key(stopping.start(), pause, SOFT_BACK_OUT), key(stopping.end(), play, Easing.HOLD));
+        List<Layer> playbackLayers = List.of(
+                new ShapeLayer(downloadBase("playback-pulse", "Pulse", playing)
+                        .withOpacity(keys(key(playing.start(), 0.8, EASE_OUT), key(playing.end(), 0.0, Easing.LINEAR)))
+                        .withTransform(centred(44, 44, 520, 250).withScale(keys(
+                                key(playing.start(), Vec2.ONE, EASE_OUT),
+                                key(playing.end(), new Vec2(1.45, 1.45), Easing.LINEAR)))),
+                        new Geometry.Ellipse(Animatable.of(new Vec2(88, 88))), none(),
+                        stroke(Animatable.of(solid("#A5B4FC")), 3, Stroke.Cap.ROUND), null),
+                new ShapeLayer(base("playback-button", "Button").withTransform(centred(44, 44, 520, 250)),
+                        new Geometry.Ellipse(Animatable.of(new Vec2(88, 88))),
+                        Animatable.of(linear(0, 0, 88, 88, INDIGO, "#A855F7")), null, null),
+                new ShapeLayer(base("playback-glyph", "Glyph").withTransform(centred(126, 120, 522, 250)
+                        .withScale(Animatable.of(new Vec2(0.32, 0.32)))),
+                        new Geometry.PathGeometry(glyph), Animatable.of(solid("#FFFFFF")), null, null));
+
+        // vinyl: the record turns once per loop; spin up and down ease into and out of that speed
+        Marker spinUp = vinyl.get("spin-up");
+        Marker spinning = vinyl.get("spinning");
+        Marker spinDown = vinyl.get("spin-down");
+        Animatable<Double> turn = keys(key(0, 0.0, Easing.HOLD),
+                key(spinUp.start(), 0.0, new Easing.CubicBezier(0.5, 0, 1, 1)), key(spinUp.end(), 360.0, Easing.HOLD),
+                key(spinning.start(), 0.0, Easing.LINEAR), key(spinning.end(), 360.0, Easing.HOLD),
+                key(spinDown.start(), 0.0, new Easing.CubicBezier(0, 0, 0.5, 1)),
+                key(spinDown.end(), 360.0, Easing.HOLD));
+        List<Layer> record = new ArrayList<>(List.of(
+                circle("vinyl-disc", "Disc", 260, centred(130, 130, 200, 200), solid("#0B0F19"))));
+        for (int d : new int[] {230, 200, 170, 140}) {
+            record.add(new ShapeLayer(base("vinyl-groove-" + d, "Groove").withTransform(centred(d / 2.0, d / 2.0, 200, 200)),
+                    new Geometry.Ellipse(Animatable.of(new Vec2(d, d))), none(),
+                    stroke(Animatable.of(solid("#1F2937")), 2, Stroke.Cap.BUTT), null));
+        }
+        record.add(rect("vinyl-shine", 6, 44, 3, Transform.at(197, 84), solid("#FFFFFF40")));
+        record.add(new ShapeLayer(base("vinyl-label", "Label").withTransform(centred(48, 48, 200, 200)),
+                new Geometry.Ellipse(Animatable.of(new Vec2(96, 96))),
+                Animatable.of(linear(0, 0, 96, 96, "#F43F5E", AMBER)), null, null));
+        record.add(circle("vinyl-dot", "Label mark", 10, centred(5, 5, 200, 168), solid("#FFFFFF")));
+        record.add(circle("vinyl-hole", "Hole", 12, centred(6, 6, 200, 200), solid("#0B0F19")));
+        List<Layer> vinylLayers = new ArrayList<>();
+        vinylLayers.add(new GroupLayer(base("vinyl-record", "Record").withTransform(
+                centred(200, 200, 200, 200).withRotation(turn)), record));
+        double[][] bounces = {{0.6, 1, 0.4, 0.8, 0.6}, {0.6, 0.3, 0.9, 0.5, 0.6}, {0.6, 0.9, 0.5, 1, 0.6},
+                {0.6, 0.4, 0.7, 0.3, 0.6}, {0.6, 0.8, 0.3, 0.9, 0.6}};
+        for (int i = 0; i < bounces.length; i++) {
+            Map<String, double[]> height = values("stopped", v(0.12), "spin-up", v(0.12, 0.6),
+                    "spinning", bounces[i], "spin-down", v(0.6, 0.12));
+            vinylLayers.add(new ShapeLayer(base("vinyl-bar-" + i, "Equalizer bar").withTransform(
+                    centred(6, 50, 466 + i * 22, 340).withScale(track(vinyl, height, x -> new Vec2(1, x)))),
+                    new Geometry.Rect(Animatable.of(new Vec2(12, 50)), Animatable.of(4.0)),
+                    Animatable.of(linear(0, 0, 0, 50, "#F472B6", INDIGO)), null, null));
+        }
+
+        // like: the outline gives way to a heart that pops with a ring and particles
+        Marker burst = like.get("burst");
+        Map<String, double[]> filled = values("idle", v(0), "burst", v(0, 1.25, 1), "liked", v(1, 1.06, 1),
+                "unlike", v(1, 0));
+        Map<String, double[]> outline = values("idle", v(1), "burst", v(1, 0), "liked", v(0), "unlike", v(0, 1));
+        List<Layer> likeLayers = new ArrayList<>(List.of(
+                circle("like-hit", "Hit area", 80, centred(40, 40, 640, 250), solid("#FFFFFF01")),
+                new ShapeLayer(downloadBase("like-ring", "Ring", burst)
+                        .withOpacity(keys(key(burst.start(), 1.0, EASE_OUT), key(burst.end(), 0.0, Easing.LINEAR)))
+                        .withTransform(centred(40, 40, 640, 250).withScale(keys(
+                                key(burst.start(), new Vec2(0.3, 0.3), EASE_OUT),
+                                key(burst.end(), new Vec2(1.5, 1.5), Easing.LINEAR)))),
+                        new Geometry.Ellipse(Animatable.of(new Vec2(80, 80))), none(),
+                        stroke(Animatable.of(solid("#F43F5E")), 3, Stroke.Cap.ROUND), null)));
+        String[] sparks = {"#F43F5E", AMBER, "#F472B6", CYAN, VIOLET, "#34D399"};
+        for (int i = 0; i < sparks.length; i++) {
+            double angle = Math.toRadians(-90 + i * 60);
+            Vec2 from = new Vec2(640 + 18 * Math.cos(angle), 250 + 18 * Math.sin(angle));
+            Vec2 to = new Vec2(round(640 + 58 * Math.cos(angle)), round(250 + 58 * Math.sin(angle)));
+            likeLayers.add(new ShapeLayer(downloadBase("like-spark-" + i, "Spark", burst)
+                    .withOpacity(keys(key(burst.start(), 1.0, EASE_IN_OUT), key(burst.end(), 0.0, Easing.LINEAR)))
+                    .withTransform(Transform.IDENTITY.withAnchor(Animatable.of(new Vec2(5, 5))).withPosition(keys(
+                            key(burst.start(), new Vec2(round(from.x()), round(from.y())), EASE_OUT),
+                            key(burst.end(), to, Easing.LINEAR)))),
+                    new Geometry.Ellipse(Animatable.of(new Vec2(10, 10))), Animatable.of(solid(sparks[i])),
+                    null, null));
+        }
+        likeLayers.add(new ShapeLayer(base("like-outline", "Outline").withOpacity(track(like, outline, x -> x))
+                .withTransform(Transform.at(640, 250)),
+                new Geometry.PathGeometry(Animatable.of(heart())), none(),
+                stroke(Animatable.of(solid("#F8FAFC")), 3, Stroke.Cap.ROUND), null));
+        likeLayers.add(new ShapeLayer(base("like-heart", "Heart").withTransform(Transform.at(640, 250)
+                .withScale(track(like, filled, x -> new Vec2(x, x)))),
+                new Geometry.PathGeometry(Animatable.of(heart())), Animatable.of(solid("#F43F5E")), null, null));
+
+        List<Marker> markers = new ArrayList<>();
+        for (Map<String, Marker> segments : List.of(playback, vinyl, like)) {
+            markers.addAll(segments.values());
+        }
+        return document(720, 400, markers, background, widget("playback", "Playback", playbackLayers),
+                widget("vinyl", "Vinyl", vinylLayers), widget("like", "Like", likeLayers))
+                .withStateMachines(machines);
+    }
+
+    /** Consecutive markers named {@code <machine>-<state>}, a short gap apart so that holds never touch. */
+    private static Map<String, Marker> segments(String machine, Object... statesAndLengths) {
+        Map<String, Marker> markers = new LinkedHashMap<>();
+        double time = 0;
+        for (int i = 0; i < statesAndLengths.length; i += 2) {
+            double end = round(time + ((Number) statesAndLengths[i + 1]).doubleValue());
+            markers.put((String) statesAndLengths[i], new Marker(machine + "-" + statesAndLengths[i], time, end));
+            time = round(end + GAP);
+        }
+        return markers;
+    }
+
+    /**
+     * A machine whose initial state is the first marker; each transition is
+     * {@code "source target event"}, or {@code "source target"} on completion.
+     */
+    private static StateMachine machine(String name, Map<String, Marker> markers, List<String> loops,
+                                        String... transitions) {
+        List<StateMachine.State> states = new ArrayList<>();
+        for (Map.Entry<String, Marker> entry : markers.entrySet()) {
+            int i = states.size();
+            states.add(new StateMachine.State(entry.getKey(), entry.getValue().name(), loops.contains(entry.getKey()),
+                    50 + i % 3 * 250, 60 + i / 3 * 200));
+        }
+        List<StateMachine.Transition> edges = new ArrayList<>();
+        for (String transition : transitions) {
+            String[] parts = transition.split(" ");
+            edges.add(new StateMachine.Transition(parts[0], parts[1], parts.length > 2 ? parts[2] : null));
+        }
+        return new StateMachine(name, states.getFirst().name(), states, edges);
+    }
+
+    private static Map<String, double[]> values(Object... statesAndValues) {
+        Map<String, double[]> values = new LinkedHashMap<>();
+        for (int i = 0; i < statesAndValues.length; i += 2) {
+            values.put((String) statesAndValues[i], (double[]) statesAndValues[i + 1]);
+        }
+        return values;
+    }
+
+    private static double[] v(double... values) {
+        return values;
+    }
+
+    /**
+     * Keyframes spread evenly across each state's marker and held until the next marker, so
+     * every state starts from its own values whichever state came before.
+     */
+    private <T> Animatable<T> track(Map<String, Marker> markers, Map<String, double[]> values, DoubleFunction<T> value) {
+        List<Keyframe<T>> keyframes = new ArrayList<>();
+        values.forEach((state, levels) -> {
+            Marker marker = markers.get(state);
+            for (int i = 0; i < levels.length; i++) {
+                double time = levels.length == 1 ? marker.start()
+                        : round(marker.start() + (marker.end() - marker.start()) * i / (levels.length - 1));
+                keyframes.add(key(time, value.apply(levels[i]), i == levels.length - 1 ? Easing.HOLD : EASE_IN_OUT));
+            }
+        });
+        return Animatable.keyframed(keyframes);
+    }
+
+    private GroupLayer widget(String exportName, String label, List<Layer> children) {
+        return new GroupLayer(base(exportName, label).withExportName(exportName), children);
+    }
+
+    private ShapeLayer card(String id, double x) {
+        return rect(id, 200, 260, 20, Transform.at(x, 60), solid("#1E293B"));
+    }
+
+    private ShapeLayer rect(String id, double width, double height, double radius, Transform transform, Paint fill) {
+        return new ShapeLayer(base(id, id).withTransform(transform),
+                new Geometry.Rect(Animatable.of(new Vec2(width, height)), Animatable.of(radius)),
+                Animatable.of(fill), null, null);
+    }
+
+    private ShapeLayer circle(String id, String label, double diameter, Transform transform, Paint fill) {
+        return new ShapeLayer(base(id, label).withTransform(transform),
+                new Geometry.Ellipse(Animatable.of(new Vec2(diameter, diameter))), Animatable.of(fill), null, null);
+    }
+
+    private Layer text(String id, String text, double x, double y, double size, String colour) {
+        return downloadText(id, text, x, y, size, colour, 0, duration);
+    }
+
+    /** One status text per state, in marker order, under the widget centred on {@code x}. */
+    private List<Layer> statusTexts(Map<String, Marker> markers, double x, Map<String, String> colours,
+                                    String colour, String... texts) {
+        List<Layer> layers = new ArrayList<>();
+        int i = 0;
+        for (Map.Entry<String, Marker> entry : markers.entrySet()) {
+            Marker marker = entry.getValue();
+            layers.add(downloadText(marker.name() + "-status", texts[i++], x, 288, 18,
+                    colours.getOrDefault(entry.getKey(), colour), marker.start(), marker.end()));
+        }
+        return layers;
+    }
+
+    /** Short lines radiating from the origin. */
+    private static PathData rays(int count, double inner, double outer) {
+        List<PathData.Contour> contours = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            double angle = Math.toRadians(i * 360.0 / count - 90);
+            contours.add(new PathData.Contour(List.of(
+                    corner(round(inner * Math.cos(angle)), round(inner * Math.sin(angle))),
+                    corner(round(outer * Math.cos(angle)), round(outer * Math.sin(angle)))), false));
+        }
+        return new PathData(contours);
+    }
+
+    /** A padlock shackle whose legs end at the origin's height. */
+    private static PathData shackle() {
+        return new PathData(List.of(new PathData.Contour(List.of(corner(-18, 0),
+                new PathData.Vertex(new Vec2(-18, -22), Vec2.ZERO, new Vec2(0, -24)),
+                new PathData.Vertex(new Vec2(18, -22), new Vec2(0, -24), Vec2.ZERO),
+                corner(18, 0)), false)));
+    }
+
+    /** A heart around the origin, about 60 wide. */
+    private static PathData heart() {
+        return new PathData(List.of(new PathData.Contour(List.of(
+                new PathData.Vertex(new Vec2(0, -12), new Vec2(-5, -9), new Vec2(5, -9)),
+                new PathData.Vertex(new Vec2(15, -25), new Vec2(-8, 0), new Vec2(9, 0)),
+                new PathData.Vertex(new Vec2(29, -8), new Vec2(0, -11), new Vec2(0, 11)),
+                new PathData.Vertex(new Vec2(0, 24), new Vec2(14, -10), new Vec2(-14, -10)),
+                new PathData.Vertex(new Vec2(-29, -8), new Vec2(0, 11), new Vec2(0, -11)),
+                new PathData.Vertex(new Vec2(-15, -25), new Vec2(-9, 0), new Vec2(8, 0))), true)));
     }
 
     static void writeAll(Path directory) throws IOException {

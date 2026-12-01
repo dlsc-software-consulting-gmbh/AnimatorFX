@@ -196,6 +196,14 @@ To explore the same machine in the editor, open `animatorfx-samples/animations/d
 **View → State Machines**. Select the states and arrows to inspect their markers and transitions;
 the triangle marks the initial state. Each state uses its own named timeline marker and visual.
 
+**Smart home** and **Music player** combine several state machines in one animation. An
+`AnimationPlayer` runs one machine at a time, so `MachineStack` stacks one `AnimationView` per
+machine; each view shows only its machine's exported widget. In **Smart home**, the `mode`
+machine (Home, Away, Night) drives the `light`, `thermostat` and `lock` machines, and
+**Simulate Intrusion** sends the locked door into its alarm state. In **Music player**, the
+`playback` machine spins the `vinyl` up and down, while the `like` heart has a machine of its own.
+Click the widgets or use the buttons; the labels show each machine's current state.
+
 ![The sample application](docs/images/sample-app.png)
 
 `animatorfx-samples` depends on `animatorfx-player` and nothing else; a test and a Maven
@@ -216,6 +224,8 @@ the files of `animatorfx-samples/animations`:
 | `live-elements.afx` | Named visual layers for the interactive lookup and manipulation demo |
 | `state-machine.afx` | An editable `idle` → `working` → `done` state machine |
 | `download-workflow.afx` | Six distinct states and event/completion transitions used by the interactive demo |
+| `smart-home.afx` | Four machines (`mode`, `light`, `thermostat`, `lock`), each animating its own widget |
+| `music-player.afx` | Three machines (`playback`, `vinyl`, `like`) for a player with a spinning record and a like button |
 
 ![Frames of loader.afx](docs/images/sample-loader.png)
 ![Frames of success.afx](docs/images/sample-success.png)

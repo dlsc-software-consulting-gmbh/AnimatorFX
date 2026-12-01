@@ -67,9 +67,9 @@ public final class TimelineView extends Region {
 
     public static final double ROW_HEIGHT = 22;
     public static final double RULER_HEIGHT = 22;
+    /** The height of one row of the marker lane, which has a row for each level of overlapping markers. */
     public static final double MARKER_HEIGHT = 18;
     public static final double CUE_HEIGHT = 18;
-    public static final double HEADER_HEIGHT = RULER_HEIGHT + MARKER_HEIGHT + CUE_HEIGHT;
 
     private static final double MIN_COLUMN_WIDTH = 190;
     private static final double MIN_TRACK_WIDTH = 160;
@@ -278,6 +278,16 @@ public final class TimelineView extends Region {
 
     public TimeRuler getRuler() {
         return ruler;
+    }
+
+    /** The height of the marker lane: one row for each level of overlapping markers. */
+    double markerLaneHeight() {
+        return markerLane.rowCount() * MARKER_HEIGHT;
+    }
+
+    /** The height of the ruler, the marker lane and the cue lane together. */
+    double headerHeight() {
+        return RULER_HEIGHT + markerLaneHeight() + CUE_HEIGHT;
     }
 
     public MarkerLane getMarkerLane() {
@@ -697,17 +707,19 @@ public final class TimelineView extends Region {
         double left = trackLeft();
         EditorDocument doc = getDocument();
         List<TimelineRow> current = getRows();
+        double markerHeight = markerLaneHeight();
+        double headerHeight = RULER_HEIGHT + markerHeight + CUE_HEIGHT;
 
         double barSize = SCROLL_BAR_SIZE;
         double contentHeight = current.size() * ROW_HEIGHT;
-        boolean vertical = contentHeight > height - HEADER_HEIGHT + 0.5;
+        boolean vertical = contentHeight > height - headerHeight + 0.5;
         trackWidth = Math.max(0, width - left - (vertical ? barSize : 0));
         Animation animation = doc == null ? null : doc.getAnimation();
         double zoom = doc == null ? 1 : doc.getViewState().getTimelineZoom();
         double maxScroll = animation == null ? 0
                 : TimeScale.maxScroll(zoom, trackWidth, animation.duration(), animation.frameRate());
         boolean horizontal = maxScroll > 1e-9;
-        double trackHeight = Math.max(0, height - HEADER_HEIGHT - (horizontal ? barSize : 0));
+        double trackHeight = Math.max(0, height - headerHeight - (horizontal ? barSize : 0));
         if (revealLayerId != null && doc != null && isFollowSelection()) {
             reveal(current, revealLayerId, trackHeight);
         }
@@ -721,7 +733,7 @@ public final class TimelineView extends Region {
             vScroll.setMax(contentHeight - trackHeight);
             vScroll.setVisibleAmount(vScroll.getMax() * trackHeight / contentHeight);
             vScroll.setValue(scrollY);
-            vScroll.resizeRelocate(left + trackWidth, HEADER_HEIGHT, barSize, trackHeight);
+            vScroll.resizeRelocate(left + trackWidth, headerHeight, barSize, trackHeight);
         }
         hScroll.setVisible(horizontal);
         if (horizontal) {
@@ -736,13 +748,13 @@ public final class TimelineView extends Region {
         column.resizeRelocate(0, 0, left - 1, height);
         divider.resizeRelocate(left - 1 - (DIVIDER_GRIP - 1) / 2, 0, DIVIDER_GRIP, height);
         ruler.resizeRelocate(left, 0, trackWidth, RULER_HEIGHT);
-        markerLane.resizeRelocate(left, RULER_HEIGHT, trackWidth, MARKER_HEIGHT);
-        cueLane.resizeRelocate(left, RULER_HEIGHT + MARKER_HEIGHT, trackWidth, CUE_HEIGHT);
-        tracks.resizeRelocate(left, HEADER_HEIGHT, trackWidth, trackHeight);
-        playheadLayer.resizeRelocate(left, 0, trackWidth, HEADER_HEIGHT + trackHeight);
+        markerLane.resizeRelocate(left, RULER_HEIGHT, trackWidth, markerHeight);
+        cueLane.resizeRelocate(left, RULER_HEIGHT + markerHeight, trackWidth, CUE_HEIGHT);
+        tracks.resizeRelocate(left, headerHeight, trackWidth, trackHeight);
+        playheadLayer.resizeRelocate(left, 0, trackWidth, headerHeight + trackHeight);
         Rectangle clip = (Rectangle) playheadLayer.getClip();
         clip.setWidth(trackWidth);
-        clip.setHeight(HEADER_HEIGHT + trackHeight);
+        clip.setHeight(headerHeight + trackHeight);
 
         column.refresh();
         ruler.draw();

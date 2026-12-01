@@ -133,7 +133,7 @@ Requests share project structure, layer names, text, selection, playhead and rec
 
 ### Name the parts your app will use
 
-- **Marker:** a named time range, such as `intro`. Double-click empty space in the marker lane beneath the ruler to create one. Drag its body to move it, drag an edge to resize it, or double-click the marker to rename it. JavaFX can play the range by name.
+- **Marker:** a named time range, such as `intro`. Double-click empty space in the marker lane beneath the ruler to create one. Drag its body to move it, drag an edge to resize it, or double-click the marker to rename it. Overlapping markers are stacked in rows, and the lane grows so that all of them stay visible. JavaFX can play the range by name.
 - **Slot:** a named placeholder for a JavaFX node. Choose the **Slot** tool (**K**), drag a rectangle, and give it a unique name such as `title`. Animate the slot just like a visual layer. Use the same name when you bind the node in Java.
 - **Live element:** select one unlocked visual layer and set **Layer → Export name**, such as `greeting`. This exposes the authored layer to your application without replacing it with a slot. Export names must be unique throughout the document, including nested groups; they are separate from display names and internal IDs. An empty export name keeps a layer private, and duplicated or pasted copies start without exports. See [Interact with an authored element](#interact-with-an-authored-element).
 
@@ -159,6 +159,11 @@ State Machines**. Its six states have different visuals and markers. In the samp
 **Download state machine** lets you start, pause, resume, simulate failure, retry, and reset while
 showing the current state and most recent transition. Connecting and downloading advance on
 completion; resuming starts the download animation again.
+
+An animation can hold several machines. `smart-home.afx` and `music-player.afx` each give every
+machine its own markers and widget. Because a player runs one machine at a time, the **Smart home**
+and **Music player** samples stack one view per machine and let the application connect them:
+the smart-home mode switches the light, thermostat and lock, and music playback spins the vinyl.
 
 ## 4. Add sound
 
