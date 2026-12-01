@@ -64,7 +64,7 @@
         <testfx.version>4.0.18</testfx.version>
         <!-- "core" reads Lottie files for the importer; "fxplayer" is test scope only: the reference
              renderer of the Lottie import tests (see LottieOracleTest) -->
-        <lottie4j.version>1.4.0</lottie4j.version>
+        <lottie4j.version>1.5.0</lottie4j.version>
         <monocle.version>21.0.2</monocle.version>
 
         <!-- Headless JavaFX tests (Monocle). Modules with JavaFX tests opt in with
