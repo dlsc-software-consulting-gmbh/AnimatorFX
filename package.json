@@ -23,7 +23,7 @@
     "jar": "animatorfx-editor/target/jdeploy/AnimatorFX-jdeploy.jar",
     "javaVersion": "27",
     "javafx": true,
-    "javafxVersion": "27.0.1",
+    "javafxVersion": "27.0.1.1",
     "jdk": true,
     "downloadPage": {
       "platforms": [

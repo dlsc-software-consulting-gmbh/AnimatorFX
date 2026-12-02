@@ -105,7 +105,8 @@ animations it creates inside JavaFX applications.
 | `animatorfx-editor` | `com.dlsc.animatorfx.editor` | The authoring tool | model, player, automation, import, sample app, `javafx.media`, `java.desktop`, AtlantaFX, Ikonli, GemsFX |
 | `animatorfx-samples` | `com.dlsc.animatorfx.samples` | Sample application, bundled with the editor | player |
 
-Group id `com.dlsc.animatorfx`, version `1.0-SNAPSHOT`.
+Group id `com.dlsc.animatorfx`. Stable runtime artifacts are available from Maven Central;
+this checkout uses the development version `1.0-SNAPSHOT`.
 
 **An application needs `animatorfx-player` only.** It brings `animatorfx-model` and the JavaFX
 artifacts it uses (`javafx-controls`, `javafx-media` and what those need) transitively.
@@ -114,18 +115,19 @@ artifacts it uses (`javafx-controls`, `javafx-media` and what those need) transi
 
 | | Java | JavaFX | Other dependencies |
 |---|---|---|---|
-| Runtime (`model`, `player`) | 21 or later | 21 or later: `javafx.base`, `javafx.graphics`, `javafx.controls`, `javafx.media` | none |
-| Editor, importers and automation | JDK 27 | 27.0.1 | AtlantaFX 3.0.0, Ikonli 12.4.0, GemsFX 4.16.0 (editor only) |
+| Runtime (`model`, `player`) | Java 21 bytecode; use JDK 27 with the default dependencies | 27.0.1.1 by default: `javafx.base`, `javafx.graphics`, `javafx.controls`, `javafx.media` | none |
+| Editor, importers and automation | JDK 27 | 27.0.1.1 | AtlantaFX 3.0.0, Ikonli 12.4.0, GemsFX 4.16.0 (editor only) |
 
-Building the whole project needs **JDK 27**; the included Maven wrapper pins Maven 3.10.1.
+Building the whole project needs **JDK 27**; the included Maven wrapper pins Maven 3.10.2.
 Use `./mvnw` (or `mvnw.cmd` on Windows) instead of `mvn` in the commands below if Maven is not installed.
 The runtime modules are compiled with
-`--release 21` against JavaFX 21.0.13.
+`--release 21` against JavaFX 27.0.1.1. Java 21 applications need to supply a compatible
+JavaFX 21 dependency set instead of the default JavaFX 27 dependencies.
 
 The player requires the module `javafx.media` since it plays sound. With Maven or Gradle there is
 nothing to add: `animatorfx-player` declares `org.openjfx:javafx-media` as a compile-scope
 dependency, so it arrives with the player like `javafx-controls` does. If you put the module path
-together by hand (a JavaFX SDK, `jlink --add-modules`), `javafx.media` has to be on it, also for
+together by hand (for example with a JavaFX SDK), `javafx.media` has to be on it, also for
 animations without sound. Which audio formats play is decided by JavaFX media on the platform,
 see [Known limitations](#known-limitations).
 
@@ -143,8 +145,8 @@ mvn -pl animatorfx-editor javafx:run
 # run the sample application
 mvn -pl animatorfx-samples javafx:run
 
-# package the editor as a native application image
-mvn -Ppackage -pl animatorfx-editor -am package
+# build the portable editor payload for jDeploy
+./mvnw -Pjdeploy -pl animatorfx-editor -am package
 ```
 
 The two `javafx:run` commands need the modules in the local Maven repository, so run
@@ -253,38 +255,25 @@ mvn -pl animatorfx-samples test -Dtest=SampleFilesTest#loginSceneHasAStaggeredEn
 
 ### Packaging
 
-`mvn -Ppackage -pl animatorfx-editor -am package` produces an application image for the platform
-it runs on in `animatorfx-editor/target/dist` (`AnimatorFX.app` on macOS). Add `-DskipTests` if
-the tests have already run. The profile
+Editor distribution uses **jDeploy**. Download the application for your platform from
+[GitHub Releases](https://github.com/dlsc-software-consulting-gmbh/AnimatorFX/releases);
+jDeploy manages the Java/JavaFX runtime and application updates.
 
-1. copies the editor and its runtime dependencies to `target/package/app/lib`,
-2. links a trimmed Java runtime with JavaFX and the required JDK modules (`target/package/runtime`).
-   Application libraries run on the class path because LangChain4j uses automatic modules, which
-   `jlink` cannot link,
-3. wraps the application and runtime with `jpackage --type app-image` (name AnimatorFX, version 1.0.0, bundle
-   identifier `com.dlsc.animatorfx.editor`, and on macOS the icon `src/package/macos/AnimatorFX.icns`).
+To build the portable payload locally:
 
 ```bash
-# macOS: start the packaged application
-open animatorfx-editor/target/dist/AnimatorFX.app
-# or, with a console and files to open
-animatorfx-editor/target/dist/AnimatorFX.app/Contents/MacOS/AnimatorFX "$PWD/animatorfx-samples/animations/success.afx"
+./mvnw -Pjdeploy -pl animatorfx-editor -am package
 ```
 
-To check that sound works inside a packaged image, start it with `--diagnose-audio`. It opens no
-window: it plays a generated sound in a muted media player, prints `audio: ok (…)` or
-`audio: failed: …` and exits with 0 or 1.
+The payload is written to `animatorfx-editor/target/jdeploy/`, including the executable editor
+JAR, dependency JARs and license notices. JavaFX is supplied by jDeploy for the user's platform,
+not bundled from the build machine. Add `-DskipTests` only if tests have already passed.
+This command does not publish anything; see [the release guide](docs/RELEASING.md) for local
+jDeploy bundle assembly and the release workflow.
 
-```bash
-animatorfx-editor/target/dist/AnimatorFX.app/Contents/MacOS/AnimatorFX --diagnose-audio
-```
-
-The image is not signed or notarized, there is no installer, and `.afx` files are not associated
-with the application. Only the macOS (Apple Silicon) image has been built and started; on Windows
-and Linux the profile uses the default icon and has not been tried. jDeploy uses the repository
-root's `icon.png` for its installers and applications on all platforms.
-`animatorfx-editor/src/package/make-icons.sh` rebuilds the macOS `.icns` and the small copy that
-the About dialog shows from that same master artwork.
+jDeploy uses the repository root's `icon.png` for application branding.
+`animatorfx-editor/src/package/make-icons.sh` regenerates the small copy shown in the About dialog
+from that same master artwork.
 
 ## Automation CLI
 
@@ -341,14 +330,15 @@ refused even when the requested PNG is small.
 
 ## Embedding animations
 
-The artifacts are not published to a public repository yet: run `mvn clean install` once, then
-depend on the player.
+Stable runtime artifacts are published to Maven Central. Depend on the player using a published
+version, for example `1.3.0`. To use unreleased features from this checkout, run `./mvnw clean install`
+and use `1.0-SNAPSHOT` instead.
 
 ```xml
 <dependency>
     <groupId>com.dlsc.animatorfx</groupId>
     <artifactId>animatorfx-player</artifactId>
-    <version>1.0-SNAPSHOT</version>
+    <version>1.3.0</version>
 </dependency>
 ```
 
@@ -1174,7 +1164,6 @@ Out of scope by design:
 
 Gaps in what is there:
 
-- **Not published yet.** The artifacts have to be installed locally until the first Maven Central release.
 - **Multi-selection** can be moved, nudged, grouped and edited in the inspector, but has no
   scale or rotate handles.
 - **Text** is a single line in one style; multi-line text cannot be typed in the editor.
@@ -1192,8 +1181,7 @@ Gaps in what is there:
   geometry; there are no numeric point coordinates.
 - **Motion paths**: only the selected layer's path is drawn on the canvas.
 - **Timeline**: no auto-scroll while dragging towards an edge, no context menu on layer rows.
-- **Packaging**: unsigned application image only, macOS on Apple Silicon only tried, no file
-  association for `.afx`.
+- **Distribution**: installation and updates use jDeploy and require network access.
 - **Large documents** have not been profiled; the editor refreshes its panels on every change.
   Every save and recovery copy is serialised and parsed once more to verify it.
 - **Sound sync** is good to some tens of milliseconds, not sample-accurate: each audio layer is
@@ -1230,7 +1218,7 @@ animatorfx-model/      document records, interpolation, easing, .afx I/O (no Jav
 animatorfx-player/     Evaluator, Renderer, AnimationPlayer, AnimationView, slot binding
 animatorfx-automation/ shared editing, snapshots, frame rendering and the CLI
 animatorfx-import/     SvgImporter, LottieImporter, FxmlImporter, LottieExporter
-animatorfx-editor/     the editor; src/package holds native icon assets and their conversion script
+animatorfx-editor/     the editor; src/package holds the About-dialog icon conversion script
 animatorfx-samples/    sample launcher and demos that embed the runtime only; generator in its test scope
   animations/          the sample .afx files
 docs/
