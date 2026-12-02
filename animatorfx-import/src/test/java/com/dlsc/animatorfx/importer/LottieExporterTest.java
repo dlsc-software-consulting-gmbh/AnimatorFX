@@ -58,6 +58,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -242,6 +243,21 @@ class LottieExporterTest {
         assertEquals(50, middle.values().get(0).doubleValue(), 1e-3);
         assertEquals(List.of("Motion paths are exported as one position keyframe per frame (1 layer)"),
                 export.warnings());
+    }
+
+    @Test
+    void refusesUnboundedPerFrameMotionPathExpansionBeforeConversion() {
+        PathData line = new PathData(List.of(new PathData.Contour(List.of(
+                new PathData.Vertex(new Vec2(0, 0), Vec2.ZERO, Vec2.ZERO),
+                new PathData.Vertex(new Vec2(100, 0), Vec2.ZERO, Vec2.ZERO)), false)));
+        ShapeLayer box = new ShapeLayer(LayerBase.create("Box", 2_000), new Geometry.Rect(Animatable.of(new Vec2(10, 10)),
+                Animatable.of(0.0)), Animatable.of(new Paint.Solid(Rgba.BLACK)), null, null);
+        Animatable<Double> progress = Animatable.keyframed(List.of(key(0, 0.0, Easing.LINEAR),
+                key(2_000, 1.0, Easing.LINEAR)));
+        Animation longAnimation = Animation.create("Long export", 200, 100, 2_000).withFrameRate(60)
+                .withLayers(List.of(box.withBase(box.base().withMotionPath(new MotionPath(line, progress, false)))));
+
+        assertThrows(LottieExportLimitException.class, () -> LottieExporter.convert(file(longAnimation)));
     }
 
     @Test

@@ -719,6 +719,34 @@ class TimelineViewTest extends EditorUiTest {
         assertEquals(3, layerIds().size());
     }
 
+    @Test
+    void overlappingMarkersStackInRowsThatGrowTheMarkerLane() {
+        MarkerLane lane = timeline.getMarkerLane();
+        execute(Markers.add(1.0));
+        execute(Markers.add(2.0));
+        layout();
+        assertEquals(TimelineView.MARKER_HEIGHT, fx(lane::getHeight), 1e-9, "no overlap, one row");
+
+        execute(Markers.setRange("Move Marker", "marker2", 1.25, 1.75));
+        layout();
+        double grown = 2 * TimelineView.MARKER_HEIGHT;
+        assertEquals(grown, fx(lane::getHeight), 1e-9);
+        assertEquals(TimelineView.RULER_HEIGHT + grown, fx(() -> timeline.getCueLane().getLayoutY()), 1e-9);
+        double header = TimelineView.RULER_HEIGHT + grown + TimelineView.CUE_HEIGHT;
+        assertEquals(header, fx(tracks::getLayoutY), 1e-9);
+        assertEquals(header, fx(() -> column.lookup(".timeline-rows").getLayoutY()), 1e-9,
+                "the layer column lines up with the tracks");
+
+        click(lane, x(1.4), 8);
+        assertEquals("marker1", timeline.getSelectedMarker());
+        click(lane, x(1.4), TimelineView.MARKER_HEIGHT + 8);
+        assertEquals("marker2", timeline.getSelectedMarker());
+        drag(lane, x(1.6), TimelineView.MARKER_HEIGHT + 8, x(2.6), TimelineView.MARKER_HEIGHT + 8);
+        assertEquals(new Marker("marker2", 2.25, 2.75), doc.getAnimation().markers().get(1));
+        layout();
+        assertEquals(TimelineView.MARKER_HEIGHT, fx(lane::getHeight), 1e-9, "back to one row");
+    }
+
     // ------------------------------------------------------------------ zoom and scroll
 
     @Test

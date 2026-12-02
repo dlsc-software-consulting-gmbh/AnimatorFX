@@ -1,10 +1,12 @@
 package com.dlsc.animatorfx.editor.ui;
 
+import com.dlsc.animatorfx.automation.StateMachineOperations;
 import com.dlsc.animatorfx.editor.doc.Commands;
 import com.dlsc.animatorfx.editor.doc.EditorDocument;
 import com.dlsc.animatorfx.model.Animation;
 import com.dlsc.animatorfx.model.Marker;
 import com.dlsc.animatorfx.model.StateMachine;
+import com.dlsc.animatorfx.model.Vec2;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.value.ChangeListener;
@@ -29,12 +31,12 @@ import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.material2.Material2AL;
 
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /**
  * An editable graph of a document's marker-based state machines. Each completed edit is a
@@ -325,11 +327,8 @@ public final class StateMachineView extends BorderPane {
         selectedStates.clear();
         selectedStates.add(selectedState);
         selectedTransition = -1;
-        doc.execute(Commands.setDocument("Add State Machine", animation -> {
-            List<StateMachine> all = new ArrayList<>(animation.stateMachines());
-            all.add(machine);
-            return animation.withStateMachines(all);
-        }));
+        doc.execute(Commands.setDocument("Add State Machine",
+                animation -> StateMachineOperations.createMachine(animation, machine)));
     }
 
     private ContextMenu machineMenu() {
@@ -395,11 +394,14 @@ public final class StateMachineView extends BorderPane {
     private void changeTransition(int index, String target, String event) {
         StateMachine current = machine();
         StateMachine.Transition previous = current.transitions().get(index);
-        List<StateMachine.Transition> transitions = new ArrayList<>(current.transitions());
-        transitions.set(index, new StateMachine.Transition(previous.source(), target,
-                event == null || event.isEmpty() ? null : event));
-        StateMachine changed = new StateMachine(current.name(), current.initialState(), current.states(), transitions);
-        if (!changed.equals(current)) updateMachine("Edit Transition", current, changed, previous.source(), index);
+        StateMachine.Transition updated = new StateMachine.Transition(previous.source(), target,
+                event == null || event.isEmpty() ? null : event);
+        if (!updated.equals(previous)) {
+            Animation after = StateMachineOperations.updateTransition(getDocument().getAnimation(),
+                    current.name(), previous, updated);
+            applyMachineChange("Edit Transition", current, current.name(), previous.source(), index, true,
+                    ignored -> after);
+        }
     }
 
     private boolean changeLoop(String name, boolean loop) {
@@ -459,8 +461,7 @@ public final class StateMachineView extends BorderPane {
         StateMachine current = machine();
         if (current == null) return;
         getDocument().execute(Commands.setDocument("Delete State Machine", animation ->
-                animation.withStateMachines(animation.stateMachines().stream()
-                        .filter(m -> !m.name().equals(current.name())).toList())));
+                StateMachineOperations.deleteMachine(animation, current.name())));
     }
 
     private void addState() {
@@ -473,32 +474,20 @@ public final class StateMachineView extends BorderPane {
         }
         String name = unique("State ", current.states().stream().map(StateMachine.State::name).toList());
         int index = current.states().size();
-        List<StateMachine.State> all = new ArrayList<>(current.states());
-        all.add(new StateMachine.State(name, markers.getFirst().name(), false,
-                50 + (index % 4) * 210, 80 + (index / 4) * 130));
-        updateMachine("Add State", current,
-                new StateMachine(current.name(), current.initialState(), all, current.transitions()), name, -1);
+        StateMachine.State state = new StateMachine.State(name, markers.getFirst().name(), false,
+                50 + (index % 4) * 210, 80 + (index / 4) * 130);
+        applyMachineChange("Add State", current, current.name(), name, -1, false,
+                animation -> StateMachineOperations.createState(animation, current.name(), state, false));
     }
 
     private void changeState(String oldName, String name, String marker, boolean loop, boolean initial) {
         StateMachine current = machine();
-        StateMachine.State selected = current == null ? null : current.states().stream()
-                .filter(s -> s.name().equals(oldName)).findFirst().orElse(null);
-        if (selected == null) return;
-        StateMachine.State updated = new StateMachine.State(name, marker, loop, selected.x(), selected.y());
-        List<StateMachine.State> all = current.states().stream()
-                .map(s -> s.name().equals(oldName) ? updated : s).toList();
-        List<StateMachine.Transition> transitions = current.transitions().stream()
-                .map(t -> new StateMachine.Transition(t.source().equals(oldName) ? name : t.source(),
-                        t.target().equals(oldName) ? name : t.target(), t.event())).toList();
-        String initialState = initial || current.initialState().equals(oldName) ? name : current.initialState();
-        StateMachine changed = new StateMachine(current.name(), initialState, all, transitions);
-        if (changed.equals(current)) return;
-        if (!oldName.equals(name) && selectedStates.remove(oldName)) {
-            selectedStates.add(name);
-        }
+        if (current == null) return;
         String nextState = oldName.equals(selectedState) ? name : selectedState;
-        updateMachine("Edit State", current, changed, nextState, selectedTransition, true);
+        Animation after = StateMachineOperations.updateState(getDocument().getAnimation(), current.name(), oldName,
+                name, marker, loop, null, null, initial, true);
+        applyMachineChange("Edit State", current, current.name(), nextState, selectedTransition, true,
+                ignored -> after);
     }
 
     private void deleteState() {
@@ -508,14 +497,11 @@ public final class StateMachineView extends BorderPane {
             message.setText("A machine needs a state; delete the machine instead.");
             return;
         }
-        List<StateMachine.State> remaining = current.states().stream()
-                .filter(s -> !selectedStates.contains(s.name())).toList();
-        List<StateMachine.Transition> transitions = current.transitions().stream()
-                .filter(t -> !selectedStates.contains(t.source()) && !selectedStates.contains(t.target())).toList();
-        String initialState = selectedStates.contains(current.initialState())
-                ? remaining.getFirst().name() : current.initialState();
-        updateMachine("Delete State", current,
-                new StateMachine(current.name(), initialState, remaining, transitions), initialState, -1);
+        Animation after = StateMachineOperations.deleteStates(getDocument().getAnimation(), current.name(), selectedStates);
+        StateMachine remaining = after.stateMachines().stream()
+                .filter(machine -> machine.name().equals(current.name())).findFirst().orElseThrow();
+        applyMachineChange("Delete State", current, current.name(), remaining.initialState(), -1, false,
+                ignored -> after);
     }
 
     private void promptTransition(String source, String destination) {
@@ -549,11 +535,13 @@ public final class StateMachineView extends BorderPane {
         }
         try {
             String text = newTransitionEvent.getText().strip();
-            List<StateMachine.Transition> all = new ArrayList<>(pendingMachine.transitions());
-            all.add(new StateMachine.Transition(pendingSource, pendingTarget, text.isEmpty() ? null : text));
-            StateMachine updated = new StateMachine(pendingMachine.name(), pendingMachine.initialState(),
-                    pendingMachine.states(), all);
-            updateMachine("Add Transition", pendingMachine, updated, pendingSource, all.size() - 1);
+            StateMachine.Transition transition = new StateMachine.Transition(pendingSource, pendingTarget,
+                    text.isEmpty() ? null : text);
+            Animation after = StateMachineOperations.createTransition(getDocument().getAnimation(),
+                    pendingMachine.name(), transition);
+            applyMachineChange("Add Transition", pendingMachine, pendingMachine.name(), pendingSource,
+                    pendingMachine.transitions().size(), true,
+                    ignored -> after);
         } catch (IllegalArgumentException ex) {
             transitionError.setText(ex.getMessage());
         }
@@ -562,10 +550,9 @@ public final class StateMachineView extends BorderPane {
     private void deleteTransition() {
         StateMachine current = machine();
         if (current == null || selectedTransition < 0) return;
-        List<StateMachine.Transition> all = new ArrayList<>(current.transitions());
-        all.remove(selectedTransition);
-        updateMachine("Delete Transition", current,
-                new StateMachine(current.name(), current.initialState(), current.states(), all), selectedState, -1);
+        StateMachine.Transition transition = current.transitions().get(selectedTransition);
+        applyMachineChange("Delete Transition", current, current.name(), selectedState, -1, true,
+                animation -> StateMachineOperations.deleteTransitions(animation, current.name(), List.of(transition)));
     }
 
     private void deleteSelection() {
@@ -580,26 +567,28 @@ public final class StateMachineView extends BorderPane {
 
     private void updateMachine(String action, StateMachine previous, StateMachine updated,
                                String nextState, int nextTransition, boolean preserveSelection) {
+        applyMachineChange(action, previous, updated.name(), nextState, nextTransition, preserveSelection,
+                animation -> StateMachineOperations.updateMachine(animation, previous.name(), updated));
+    }
+
+    private void applyMachineChange(String action, StateMachine previous, String updatedName, String nextState,
+                                    int nextTransition, boolean preserveSelection,
+                                    UnaryOperator<Animation> change) {
         EditorDocument doc = getDocument();
         try {
-            // Validate duplicate machine names before changing the selection.
-            if (!previous.name().equals(updated.name()) && doc.getAnimation().stateMachines().stream()
-                    .anyMatch(m -> m.name().equals(updated.name()))) {
-                throw new IllegalArgumentException("Duplicate state machine: " + updated.name());
-            }
-            selectedMachine = updated.name();
+            Animation before = doc.getAnimation();
+            if (before.stateMachines().stream().noneMatch(previous::equals)) return;
+            Animation after = change.apply(before);
+            if (after.equals(before)) return;
+            if (after.stateMachines().stream().noneMatch(machine -> machine.name().equals(updatedName))) return;
+            selectedMachine = updatedName;
             selectedState = nextState;
             selectedTransition = nextTransition;
             if (!preserveSelection) {
                 selectedStates.clear();
                 if (nextState != null && nextTransition < 0) selectedStates.add(nextState);
             }
-            doc.execute(Commands.setDocument(action, animation -> {
-                List<StateMachine> all = new ArrayList<>(animation.stateMachines());
-                int index = all.indexOf(previous);
-                if (index >= 0) all.set(index, updated);
-                return animation.withStateMachines(all);
-            }));
+            doc.execute(Commands.setDocument(action, ignored -> after));
             refresh();
         } catch (IllegalArgumentException ex) {
             message.setText(ex.getMessage());
@@ -615,15 +604,9 @@ public final class StateMachineView extends BorderPane {
     private void moveStates(Map<String, Point2D> positions) {
         StateMachine current = machine();
         if (current == null || positions.isEmpty()) return;
-        List<StateMachine.State> moved = current.states().stream()
-                .map(s -> {
-                    Point2D position = positions.get(s.name());
-                    return position == null ? s
-                            : new StateMachine.State(s.name(), s.marker(), s.loop(), position.getX(), position.getY());
-                }).toList();
-        if (moved.equals(current.states())) return;
-        updateMachine("Move State", current,
-                new StateMachine(current.name(), current.initialState(), moved, current.transitions()),
-                selectedState, -1, true);
+        Map<String, Vec2> points = positions.entrySet().stream().collect(java.util.stream.Collectors.toMap(
+                Map.Entry::getKey, entry -> new Vec2(entry.getValue().getX(), entry.getValue().getY())));
+        applyMachineChange("Move State", current, current.name(), selectedState, -1, true,
+                animation -> StateMachineOperations.moveStates(animation, current.name(), points));
     }
 }

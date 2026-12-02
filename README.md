@@ -36,6 +36,7 @@ animations it creates inside JavaFX applications.
 - [Modules](#modules)
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
+- [Automation CLI](#automation-cli)
 - [Embedding animations](#embedding-animations)
 - [The editor](#the-editor)
 - [The `.afx` format](#the-afx-format)
@@ -99,8 +100,9 @@ animations it creates inside JavaFX applications.
 |---|---|---|---|
 | `animatorfx-model` | `com.dlsc.animatorfx.model` | Immutable document model, interpolation, easing, `.afx` reader and writer | `java.base` |
 | `animatorfx-player` | `com.dlsc.animatorfx.player` | Evaluator, renderer, `AnimationPlayer`, `AnimationView`, slot binding, sound | model, `javafx.controls`, `javafx.media` |
+| `animatorfx-automation` | `com.dlsc.animatorfx.automation` | Shared edits, file automation and standalone CLI | model, player |
 | `animatorfx-import` | `com.dlsc.animatorfx.importer` | SVG, Lottie and FXML importers, Lottie export | model, `javafx.fxml` |
-| `animatorfx-editor` | `com.dlsc.animatorfx.editor` | The authoring tool | model, player, import, sample app, `javafx.media`, `java.desktop`, AtlantaFX, Ikonli, GemsFX |
+| `animatorfx-editor` | `com.dlsc.animatorfx.editor` | The authoring tool | model, player, automation, import, sample app, `javafx.media`, `java.desktop`, AtlantaFX, Ikonli, GemsFX |
 | `animatorfx-samples` | `com.dlsc.animatorfx.samples` | Sample application, bundled with the editor | player |
 
 Group id `com.dlsc.animatorfx`, version `1.0-SNAPSHOT`.
@@ -113,9 +115,9 @@ artifacts it uses (`javafx-controls`, `javafx-media` and what those need) transi
 | | Java | JavaFX | Other dependencies |
 |---|---|---|---|
 | Runtime (`model`, `player`) | 21 or later | 21 or later: `javafx.base`, `javafx.graphics`, `javafx.controls`, `javafx.media` | none |
-| Editor and importers | JDK 27 | 27.0.1 | AtlantaFX 3.0.0, Ikonli 12.4.0, GemsFX 4.16.0 (editor only) |
+| Editor, importers and automation | JDK 27 | 27.0.1 | AtlantaFX 3.0.0, Ikonli 12.4.0, GemsFX 4.16.0 (editor only) |
 
-Building the whole project needs **JDK 27**; the included Maven wrapper pins Maven 3.9.11.
+Building the whole project needs **JDK 27**; the included Maven wrapper pins Maven 3.10.1.
 Use `./mvnw` (or `mvnw.cmd` on Windows) instead of `mvn` in the commands below if Maven is not installed.
 The runtime modules are compiled with
 `--release 21` against JavaFX 21.0.13.
@@ -196,6 +198,14 @@ To explore the same machine in the editor, open `animatorfx-samples/animations/d
 **View → State Machines**. Select the states and arrows to inspect their markers and transitions;
 the triangle marks the initial state. Each state uses its own named timeline marker and visual.
 
+**Smart home** and **Music player** combine several state machines in one animation. An
+`AnimationPlayer` runs one machine at a time, so `MachineStack` stacks one `AnimationView` per
+machine; each view shows only its machine's exported widget. In **Smart home**, the `mode`
+machine (Home, Away, Night) drives the `light`, `thermostat` and `lock` machines, and
+**Simulate Intrusion** sends the locked door into its alarm state. In **Music player**, the
+`playback` machine spins the `vinyl` up and down, while the `like` heart has a machine of its own.
+Click the widgets or use the buttons; the labels show each machine's current state.
+
 ![The sample application](docs/images/sample-app.png)
 
 `animatorfx-samples` depends on `animatorfx-player` and nothing else; a test and a Maven
@@ -216,6 +226,8 @@ the files of `animatorfx-samples/animations`:
 | `live-elements.afx` | Named visual layers for the interactive lookup and manipulation demo |
 | `state-machine.afx` | An editable `idle` → `working` → `done` state machine |
 | `download-workflow.afx` | Six distinct states and event/completion transitions used by the interactive demo |
+| `smart-home.afx` | Four machines (`mode`, `light`, `thermostat`, `lock`), each animating its own widget |
+| `music-player.afx` | Three machines (`playback`, `vinyl`, `like`) for a player with a spinning record and a like button |
 
 ![Frames of loader.afx](docs/images/sample-loader.png)
 ![Frames of success.afx](docs/images/sample-success.png)
@@ -273,6 +285,59 @@ and Linux the profile uses the default icon and has not been tried. jDeploy uses
 root's `icon.png` for its installers and applications on all platforms.
 `animatorfx-editor/src/package/make-icons.sh` rebuilds the macOS `.icns` and the small copy that
 the About dialog shows from that same master artwork.
+
+## Automation CLI
+
+Build the distribution with JDK 27:
+
+```bash
+./mvnw -pl animatorfx-automation -am verify
+```
+
+Unpack `animatorfx-automation/target/animatorfx-automation-1.0-SNAPSHOT-cli.zip`. The archive
+contains JavaFX libraries for the build machine's OS and architecture; build separately on each
+target platform. It needs an installed JDK 27 (`JAVA_HOME` or `java` on `PATH`), not the editor.
+Use `bin/animatorfx` on Unix or `bin\animatorfx.cmd` on Windows:
+
+```bash
+bin/animatorfx inspect animation.afx
+bin/animatorfx inspect animation.afx --document
+bin/animatorfx validate animation.afx
+bin/animatorfx render animation.afx --time 0.5 --output frame.png --max-size 512
+bin/animatorfx edit animation.afx --operations edits.json
+bin/animatorfx edit animation.afx --operations edits.json --yes
+```
+
+For example, `edits.json` can contain:
+
+```json
+[
+  {"kind":"renameLayer","id":"dot","name":"Indicator"},
+  {"kind":"setValue","id":"dot","property":"transform.position","time":0.5,"value":[60,40],"autoKey":true}
+]
+```
+
+Edits currently support renaming and numeric or two-number vector properties. They are validated
+as a batch, including locked ancestors. Without `--yes`, edits are a dry run; `--yes` authorizes
+replacing the source. Save checks its SHA-256 revision immediately before replacement, but an
+external non-cooperating writer can still race between that check and the replacement. Writes
+preserve asset bytes, but may discard unknown JSON fields; bare JSON is rewritten as an `.afx`
+ZIP. Missing IDs are generated on each read: save stable IDs in the source before addressing
+objects across separate CLI invocations.
+
+Results are JSON on stdout; diagnostics and rewrite warnings go to stderr. Exit codes are `0`
+for success, `2` for arguments, `3` for invalid input or document, `4` for unsupported
+operations or rendering, `5` for revision conflicts and `6` for I/O or toolkit errors.
+Rendering never overwrites an existing output, accepts sizes 1–2048 (default 512), and requires
+a working JavaFX graphics environment. Video layers are unsupported; missing fonts or undecodable
+images are errors. Slots are empty without application bindings. Rendering is not a guarantee of
+visual quality.
+
+Rendering also checks source-image dimensions, aggregate decoded pixels and metadata before
+decoding. Scene complexity is bounded before evaluation, including procedural polygon/star
+expansion: at most 4,096 layers, 64 effects and 100,000 aggregate structural units across
+vertices, contours, text, gradients, dashes, property values and keyframes. Large inputs may be
+refused even when the requested PNG is small.
 
 ## Embedding animations
 
@@ -885,6 +950,8 @@ Clip gestures snap to document frames. No thumbnail strip or video-sound wavefor
 
 ## The `.afx` format
 
+See the [native format reference](docs/format/README.md) for the schema and complete field details.
+
 An `.afx` file is a zip archive:
 
 ```
@@ -1043,6 +1110,11 @@ The FXML is not stored in the `.afx` file. FXML that needs its controller or cla
 on the editor's module path cannot be imported. The preview pictures are not saved and are gone
 after reopening the document.
 
+That editor import uses `FXMLLoader` and is for **trusted FXML**. The separate
+`SafeFxmlImporter` API accepts a bounded declarative subset without class loading, controllers,
+events, scripts or external resources. It produces slots without preview snapshots and is the
+confined path for standalone import workflows; it does not change the editor's trusted importer.
+
 ## Export to Lottie
 
 `LottieExporter` (in `animatorfx-import`) converts a document to the Lottie model of
@@ -1156,11 +1228,13 @@ Gaps in what is there:
 ```
 animatorfx-model/      document records, interpolation, easing, .afx I/O (no JavaFX)
 animatorfx-player/     Evaluator, Renderer, AnimationPlayer, AnimationView, slot binding
+animatorfx-automation/ shared editing, snapshots, frame rendering and the CLI
 animatorfx-import/     SvgImporter, LottieImporter, FxmlImporter, LottieExporter
 animatorfx-editor/     the editor; src/package holds native icon assets and their conversion script
 animatorfx-samples/    sample launcher and demos that embed the runtime only; generator in its test scope
   animations/          the sample .afx files
 docs/
+  format/              native file structure, schemas and examples
   images/              pictures of this README
   superpowers/specs/   the design documents (the editor and runtime, and audio support)
 ```

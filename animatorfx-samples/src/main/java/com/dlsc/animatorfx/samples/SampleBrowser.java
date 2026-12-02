@@ -70,7 +70,12 @@ public final class SampleBrowser extends BorderPane {
             new Sample("login", "Interactive login", "Interactive", "Explore a simulated login and recovery flow.",
                     "login"),
             new Sample("state-machine", "Download state machine", "Interactive", "Control a six-state download workflow.",
-                    Samples.DOWNLOAD_WORKFLOW));
+                    Samples.DOWNLOAD_WORKFLOW),
+            new Sample("smart-home", "Smart home", "Interactive",
+                    "Four state machines: a mode drives the light, thermostat and lock.", Samples.SMART_HOME),
+            new Sample("music-player", "Music player", "Interactive",
+                    "Three state machines: playback spins the vinyl, the like button is independent.",
+                    Samples.MUSIC_PLAYER));
 
     private final ListView<String> list = new ListView<>();
     private final List<Stage> windows = new ArrayList<>();
@@ -223,6 +228,18 @@ public final class SampleBrowser extends BorderPane {
                 player = demo.getPlayer();
                 dispose = demo::dispose;
             }
+            case "smart-home" -> {
+                SmartHomeDemo demo = new SmartHomeDemo();
+                content = demo;
+                player = demo.getPlayer();
+                dispose = demo::dispose;
+            }
+            case "music-player" -> {
+                MusicPlayerDemo demo = new MusicPlayerDemo();
+                content = demo;
+                player = demo.getPlayer();
+                dispose = demo::dispose;
+            }
             default -> {
                 SampleShowcase demo = new SampleShowcase(id, Samples.load(id));
                 demo.setId("sample-showcase");
@@ -241,9 +258,13 @@ public final class SampleBrowser extends BorderPane {
         double time = switch (id) {
             case "success", "card" -> 2;
             case "login" -> 5;
+            // every machine already shows its initial state
+            case "smart-home", "music-player" -> Double.NaN;
             default -> 0.6;
         };
-        demo.player().seek(time);
+        if (!Double.isNaN(time)) {
+            demo.player().seek(time);
+        }
         StackPane root = new StackPane(demo.content());
         root.getStylesheets().add(SampleBrowser.class.getResource("sample.css").toExternalForm());
         double width = id.equals("login") ? 1200 : 900;
