@@ -1,0 +1,56 @@
+.splash {
+    -fx-background-color: linear-gradient(to bottom right, #101b32, #0b1021 55%, #17132e);
+    -fx-background-radius: 18;
+    -fx-border-color: #66779b66;
+    -fx-border-radius: 18;
+    -fx-border-width: 1;
+    -fx-font-family: "System";
+    -fx-font-size: 12px;
+}
+
+.splash .label {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.splash-eyebrow {
+    -fx-text-fill: #a5b4cf;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.splash-title, .splash-title-accent {
+    -fx-font-size: 48px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f0f5ff;
+}
+
+.splash-title-accent {
+    -fx-text-fill: #67e8f9;
+}
+
+.splash-tagline {
+    -fx-text-fill: #b7c4dd;
+    -fx-font-size: 14px;
+}
+
+.splash-status {
+    -fx-text-fill: #c4b5fd;
+    -fx-font-size: 11px;
+}
+
+.splash-hint {
+    -fx-text-fill: #8493b0;
+    -fx-font-size: 10px;
+}
+
+.splash-signature {
+    -fx-text-fill: #b7c4dd;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.splash-credit {
+    -fx-text-fill: #8493b0;
+    -fx-font-size: 10px;
+}

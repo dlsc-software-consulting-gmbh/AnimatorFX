@@ -5,6 +5,7 @@ import com.dlsc.animatorfx.editor.session.AppDirs;
 import com.dlsc.animatorfx.editor.session.RecoveryStore;
 import com.dlsc.animatorfx.editor.session.SessionStore;
 import com.dlsc.animatorfx.editor.ui.MainWindow;
+import com.dlsc.animatorfx.editor.ui.SplashScreen;
 import javafx.application.Application;
 import javafx.stage.Stage;
 
@@ -19,9 +20,15 @@ import java.nio.file.Path;
 public final class AnimatorApp extends Application {
 
     private MainWindow window;
+    private SplashScreen splash;
 
     @Override
     public void start(Stage stage) {
+        splash = new SplashScreen(new Stage());
+        splash.show(() -> prepareEditor(stage));
+    }
+
+    private void prepareEditor(Stage stage) {
         Path configDir = AppDirs.configDir();
         window = new MainWindow(stage, new SessionStore(configDir), new RecoveryStore(configDir.resolve("recovery")));
         for (String argument : getParameters().getUnnamed()) {
@@ -31,11 +38,14 @@ public final class AnimatorApp extends Application {
                 window.getNoticeBar().show("Could not open " + argument + ": not a valid file name.");
             }
         }
-        window.show();
+        splash.ready(window::show);
     }
 
     @Override
     public void stop() {
+        if (splash != null) {
+            splash.close();
+        }
         if (window != null) {
             window.shutdown();
         }
