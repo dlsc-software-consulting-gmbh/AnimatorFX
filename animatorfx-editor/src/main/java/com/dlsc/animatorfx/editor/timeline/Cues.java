@@ -1,15 +1,12 @@
 package com.dlsc.animatorfx.editor.timeline;
 
+import com.dlsc.animatorfx.automation.CueOperations;
 import com.dlsc.animatorfx.editor.audio.AudioImport;
 import com.dlsc.animatorfx.editor.doc.Command;
 import com.dlsc.animatorfx.editor.doc.Commands;
 import com.dlsc.animatorfx.model.Animation;
 import com.dlsc.animatorfx.model.Asset;
-import com.dlsc.animatorfx.model.AudioLayer;
-import com.dlsc.animatorfx.model.Layer;
-import com.dlsc.animatorfx.model.Layers;
 import com.dlsc.animatorfx.model.SoundCue;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -24,13 +21,12 @@ public final class Cues {
 
     /** A cue time: on a frame unless {@code free}, and inside the document. */
     public static double snapped(Animation animation, double time, boolean free) {
-        double snapped = free ? time : TimeScale.snap(time, animation.frameRate());
-        return Math.clamp(snapped, 0, Math.max(0, animation.duration()));
+        return CueOperations.snapped(animation, time, free);
     }
 
     /** The audio assets of a document, in the order of its asset list. */
     public static List<Asset> audioAssets(Animation animation) {
-        return animation.assets().stream().filter(asset -> asset.kind() == Asset.Kind.AUDIO).toList();
+        return CueOperations.audioAssets(animation);
     }
 
     /**
@@ -39,23 +35,7 @@ public final class Cues {
      * newest audio asset. Empty for a document without sounds.
      */
     public static Optional<String> defaultAsset(Animation animation, String lastUsedOrNull) {
-        if (lastUsedOrNull != null && Commands.isAudioAsset(animation, lastUsedOrNull)) {
-            return Optional.of(lastUsedOrNull);
-        }
-        if (!animation.cues().isEmpty()) {
-            return Optional.of(animation.cues().get(animation.cues().size() - 1).assetId());
-        }
-        String fromLayer = null;
-        for (Layer layer : Layers.flatten(animation)) {
-            if (layer instanceof AudioLayer audio) {
-                fromLayer = audio.assetId();
-            }
-        }
-        if (fromLayer != null) {
-            return Optional.of(fromLayer);
-        }
-        List<Asset> sounds = audioAssets(animation);
-        return sounds.isEmpty() ? Optional.empty() : Optional.of(sounds.get(sounds.size() - 1).id());
+        return CueOperations.defaultAsset(animation, lastUsedOrNull);
     }
 
     /** Adds a cue for an audio asset at the frame of a time, named after the sound. */
@@ -73,26 +53,7 @@ public final class Cues {
      */
     public static Command move(Collection<String> cueIds, double delta, boolean free) {
         List<String> ids = List.copyOf(cueIds);
-        return Commands.setDocument(ids.size() == 1 ? "Move Cue" : "Move Cues", a -> {
-            List<SoundCue> moving = new ArrayList<>();
-            for (String id : ids) {
-                a.cues().stream().filter(cue -> cue.id().equals(id)).findFirst().ifPresent(moving::add);
-            }
-            if (moving.isEmpty() || !Double.isFinite(delta)) {
-                return a;
-            }
-            double first = moving.get(0).time();
-            double shift = snapped(a, first + delta, free) - first;
-            double earliest = moving.stream().mapToDouble(SoundCue::time).min().orElse(0);
-            double latest = moving.stream().mapToDouble(SoundCue::time).max().orElse(0);
-            shift = Math.max(shift, -earliest);
-            shift = Math.min(shift, Math.max(0, a.duration() - latest));
-            double by = shift;
-            List<SoundCue> cues = new ArrayList<>();
-            for (SoundCue cue : a.cues()) {
-                cues.add(ids.contains(cue.id()) ? cue.withTime(Math.clamp(cue.time() + by, 0, Math.max(0, a.duration()))) : cue);
-            }
-            return a.withCues(cues);
-        });
+        return Commands.setDocument(ids.size() == 1 ? "Move Cue" : "Move Cues",
+                a -> CueOperations.move(a, ids, delta, free));
     }
 }

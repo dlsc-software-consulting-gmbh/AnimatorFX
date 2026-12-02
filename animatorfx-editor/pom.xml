@@ -71,6 +71,10 @@
         </dependency>
         <dependency>
             <groupId>com.dlsc.animatorfx</groupId>
+            <artifactId>animatorfx-automation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.dlsc.animatorfx</groupId>
             <artifactId>animatorfx-player</artifactId>
         </dependency>
         <dependency>

@@ -5,6 +5,7 @@ import com.dlsc.animatorfx.model.Asset;
 import com.dlsc.animatorfx.model.AudioLayer;
 import com.dlsc.animatorfx.model.Effect;
 import com.dlsc.animatorfx.model.Geometry;
+import com.dlsc.animatorfx.model.GroupLayer;
 import com.dlsc.animatorfx.model.Layer;
 import com.dlsc.animatorfx.model.Layers;
 import com.dlsc.animatorfx.model.Marker;
@@ -25,6 +26,7 @@ import com.dlsc.animatorfx.player.LayerState;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import javax.sound.sampled.AudioFormat;
@@ -39,10 +41,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -242,12 +246,40 @@ class SampleFilesTest {
         Set<String> all = SampleGenerator.all().keySet();
         assertEquals(all.stream().filter(name -> !name.equals(Samples.ATTENTION)
                 && !name.equals(Samples.LIVE_ELEMENTS) && !name.equals(Samples.STATE_MACHINE)
-                && !name.equals(Samples.DOWNLOAD_WORKFLOW)).toList(),
+                && !name.equals(Samples.DOWNLOAD_WORKFLOW) && !name.equals(Samples.SMART_HOME)
+                && !name.equals(Samples.MUSIC_PLAYER)).toList(),
                 Samples.SHOWCASE);
         assertTrue(all.contains(Samples.ATTENTION));
         assertTrue(all.contains(Samples.LIVE_ELEMENTS));
         assertTrue(all.contains(Samples.STATE_MACHINE));
         assertTrue(all.contains(Samples.DOWNLOAD_WORKFLOW));
+        assertTrue(all.contains(Samples.SMART_HOME));
+        assertTrue(all.contains(Samples.MUSIC_PLAYER));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"smart-home, light thermostat lock mode", "music-player, playback vinyl like"})
+    void multiMachineSamplesGiveEveryMachineItsOwnWidgetAndMarkers(String name, String machines) throws IOException {
+        Animation animation = committed(name);
+        assertEquals(List.of(machines.split(" ")),
+                animation.stateMachines().stream().map(StateMachine::name).toList());
+        Set<String> exported = new HashSet<>();
+        for (Layer layer : animation.layers()) {
+            exported.add(layer.base().exportName());
+        }
+        assertTrue(exported.contains("background"), "the shared background is exported");
+        Set<String> markers = new HashSet<>();
+        for (StateMachine machine : animation.stateMachines()) {
+            assertTrue(exported.contains(machine.name()), "no top-level widget for " + machine.name());
+            assertTrue(animation.layers().stream().anyMatch(layer -> layer instanceof GroupLayer
+                    && layer.base().exportName().equals(machine.name())), machine.name() + " is not a group");
+            machine.validateMarkers(animation);
+            for (StateMachine.State state : machine.states()) {
+                assertTrue(state.marker().startsWith(machine.name() + "-"), "foreign marker " + state.marker());
+                markers.add(state.marker());
+            }
+        }
+        assertEquals(animation.markers().stream().map(Marker::name).collect(Collectors.toSet()), markers);
     }
 
     @ParameterizedTest

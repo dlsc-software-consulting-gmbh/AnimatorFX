@@ -4,6 +4,7 @@ import com.dlsc.animatorfx.editor.doc.EditorDocument;
 import com.dlsc.animatorfx.editor.inspector.AssetsView;
 import com.dlsc.animatorfx.editor.inspector.DocumentView;
 import com.dlsc.animatorfx.editor.inspector.InspectorView;
+import javafx.application.Platform;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.geometry.Insets;
@@ -15,6 +16,7 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.material2.Material2AL;
@@ -41,7 +43,6 @@ public final class SidePanel extends StackPane {
 
     public SidePanel() {
         getStyleClass().add("side-panel");
-        setMinWidth(0);
         tabs.setId("side-panel-tabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         tabs.getTabs().addAll(tab(INSPECTOR, "Inspector", inspector), tab(ASSETS, "Assets", assets),
@@ -57,6 +58,13 @@ public final class SidePanel extends StackPane {
         StackPane.setAlignment(close, Pos.TOP_RIGHT);
         StackPane.setMargin(close, new Insets(8, 4, 0, 0));
         getChildren().addAll(tabs, close);
+        // Wider tab titles, e.g. after a font change, do not always ask the panel for a new layout,
+        // so the panel learns from the headers (laid out at their preferred width) to recompute its min width
+        tabs.skinProperty().addListener((obs, oldSkin, skin) -> {
+            if (tabs.lookup("#side-panel-tabs > .tab-header-area > .headers-region") instanceof Region headers) {
+                headers.widthProperty().addListener((o, oldWidth, width) -> Platform.runLater(this::requestLayout));
+            }
+        });
         // Delete and Backspace that a control of the panel did not use must not reach the canvas,
         // where they would delete the selected layers
         addEventHandler(KeyEvent.KEY_PRESSED, event -> {
@@ -101,6 +109,14 @@ public final class SidePanel extends StackPane {
 
     public final void setOnClose(Runnable value) {
         onClose.set(value);
+    }
+
+    // Only the tab titles bound the width, not the content, so that they are never clipped even
+    // with fonts that are wider than the macOS system font.
+    @Override
+    protected double computeMinWidth(double height) {
+        Node header = tabs.lookup("#side-panel-tabs > .tab-header-area");
+        return header == null ? 0 : snappedLeftInset() + header.prefWidth(-1) + snappedRightInset();
     }
 
     public InspectorView getInspector() {

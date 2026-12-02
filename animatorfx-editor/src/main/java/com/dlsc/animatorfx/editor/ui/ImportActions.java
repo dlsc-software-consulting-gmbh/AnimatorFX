@@ -16,6 +16,7 @@ import com.dlsc.animatorfx.importer.FxmlImporter;
 import com.dlsc.animatorfx.importer.ImportResult;
 import com.dlsc.animatorfx.importer.LottieImporter;
 import com.dlsc.animatorfx.importer.SvgImporter;
+import com.dlsc.animatorfx.importer.SvgImportOperations;
 import com.dlsc.animatorfx.model.Animation;
 import com.dlsc.animatorfx.model.Animatable;
 import com.dlsc.animatorfx.model.Asset;
@@ -374,22 +375,25 @@ public final class ImportActions {
      */
     public boolean importSvgInto(EditorDocument document, Path file) {
         ImportResult result;
+        AnimationFile original;
+        SvgImportOperations.Result placement;
         try {
             result = read(file, Kind.SVG, baseName(file));
+            original = document.getFileContent();
+            placement = SvgImportOperations.addTo(original, result.file());
         } catch (IOException | RuntimeException | OutOfMemoryError | StackOverflowError e) {
             failed(file, e);
             return false;
         }
-        AnimationFile content = result.file();
-        Animation target = document.getAnimation();
-        List<Layer> layers = new ArrayList<>();
-        for (Layer layer : content.animation().layers()) {
-            layers.add(lasting(layer, target.duration()));
-        }
-        GroupLayer group = new GroupLayer(LayerBase.create(content.animation().name(), target.duration()), layers);
+        AnimationFile content = placement.file();
+        Animation target = original.animation();
+        GroupLayer group = (GroupLayer) com.dlsc.animatorfx.model.Layers.find(content.animation(), placement.groupId())
+                .orElseThrow();
         Map<Asset, byte[]> assets = new LinkedHashMap<>();
         for (Asset asset : content.animation().assets()) {
-            assets.put(asset, content.assets().get(asset.id()));
+            if (original.animation().assets().stream().noneMatch(existing -> existing.id().equals(asset.id()))) {
+                assets.put(asset, content.assets().get(asset.id()));
+            }
         }
         Command command = Commands.addLayers("Import SVG", null, target.layers().size(), List.of(group));
         Optional<String> obstacle = Commands.nestingObstacle(command.apply(target));
@@ -401,19 +405,6 @@ public final class ImportActions {
         document.getSelection().layerIds().setAll(group.id());
         report(file, result.warnings());
         return true;
-    }
-
-    /** An SVG has no time of its own: its layers are shown for as long as the document runs. */
-    private static Layer lasting(Layer layer, double duration) {
-        Layer result = layer.withBase(layer.base().withInPoint(0).withOutPoint(duration));
-        if (result instanceof GroupLayer group) {
-            List<Layer> children = new ArrayList<>();
-            for (Layer child : group.children()) {
-                children.add(lasting(child, duration));
-            }
-            return group.withChildren(children);
-        }
-        return result;
     }
 
     private static ImportResult read(Path file, Kind kind, String name) throws IOException {

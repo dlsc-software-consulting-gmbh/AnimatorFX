@@ -1,5 +1,7 @@
 package com.dlsc.animatorfx.editor.timeline;
 
+import com.dlsc.animatorfx.automation.TimelineMath;
+
 /**
  * The mapping between time and horizontal pixels of the timeline tracks. Zoom 1 shows the whole
  * duration in the viewport; the scroll position is the time at the left edge of the content.
@@ -17,8 +19,6 @@ public record TimeScale(double pixelsPerSecond, double scroll) {
     public static final double MAX_FRAME_WIDTH = 24;
     public static final double MIN_ZOOM = 0.5;
 
-    private static final double FALLBACK_FRAME_RATE = 60;
-
     /**
      * The scale for a view state, with zoom and scroll limited to what the viewport can show.
      */
@@ -34,8 +34,7 @@ public record TimeScale(double pixelsPerSecond, double scroll) {
     }
 
     public static double maxZoom(double viewportWidth, double duration, double frameRate) {
-        double rate = frameRate > 0 ? frameRate : FALLBACK_FRAME_RATE;
-        return Math.max(1, MAX_FRAME_WIDTH * rate / fit(viewportWidth, duration));
+        return Math.max(1, MAX_FRAME_WIDTH / TimelineMath.frame(frameRate) / fit(viewportWidth, duration));
     }
 
     public static double clampZoom(double zoom, double viewportWidth, double duration, double frameRate) {
@@ -61,15 +60,12 @@ public record TimeScale(double pixelsPerSecond, double scroll) {
 
     /** The nearest frame boundary, never before zero; the time itself without a frame rate. */
     public static double snap(double time, double frameRate) {
-        if (!(frameRate > 0)) {
-            return time;
-        }
-        return Math.max(0, Math.round(time * frameRate) / frameRate);
+        return TimelineMath.snap(time, frameRate);
     }
 
     /** The length of one frame in seconds. */
     public static double frame(double frameRate) {
-        return 1 / (frameRate > 0 ? frameRate : FALLBACK_FRAME_RATE);
+        return TimelineMath.frame(frameRate);
     }
 
     public double toX(double time) {

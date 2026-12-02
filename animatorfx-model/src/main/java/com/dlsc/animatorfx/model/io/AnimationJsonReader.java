@@ -44,6 +44,16 @@ import java.util.UUID;
  */
 final class AnimationJsonReader {
 
+    Object value(com.dlsc.animatorfx.model.PropertyRef.ValueType type, Node node) throws AnimationFormatException {
+        return switch (type) {
+            case NUMBER -> node.number();
+            case VEC2 -> vec2Value(node);
+            case COLOR -> color(node);
+            case PAINT -> paint(node);
+            case PATH -> path(node);
+        };
+    }
+
     @FunctionalInterface
     private interface ValueReader<T> {
         T read(Node node) throws AnimationFormatException;
