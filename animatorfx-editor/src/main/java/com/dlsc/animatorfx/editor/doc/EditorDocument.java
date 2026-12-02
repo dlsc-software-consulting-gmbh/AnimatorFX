@@ -423,6 +423,13 @@ public final class EditorDocument {
         if (after == before) {
             return;
         }
+        if (added) {
+            Set<String> retained = new HashSet<>();
+            for (Asset asset : after.assets()) {
+                retained.add(asset.id());
+            }
+            content.keySet().retainAll(retained);
+        }
         push(command.name(), new State(after, added ? Map.copyOf(content) : assetsFor(after)), false);
     }
 

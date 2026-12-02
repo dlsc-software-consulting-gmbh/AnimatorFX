@@ -3,6 +3,10 @@
 This reference describes version 4 of the native `.afx` format. The
 [JSON Schema](animation-v4.schema.json) describes the structure of its `animation.json`; it is
 not the separate structured-output schema used by AnimatorFX's AI generator.
+The AI fragment is generator input/output for a subset of content, not a native
+document or a general interchange format: do not save it as `animation.json` or
+assume its fields and defaults match this reference. Shared automation properties and values use
+the native representation described here.
 
 Examples: [animated pulse](examples/pulse.json), [nested group](examples/group.json),
 [state machine](examples/state-machine.json), and an
@@ -28,6 +32,9 @@ AnimationIO.write(file, Path.of("copy.afx"));
 
 The writer stores assets unchanged. `AnimationIO.write(file, path)` writes a temporary sibling
 and replaces the destination after the archive has been written.
+For command-line inspection, validation, rendering and approved edits, see the
+[automation CLI](../../README.md#automation-cli). Its bounded entry points impose
+tighter input, structure, rendering and asset limits than the core format reader.
 
 The schema checks the current version's JSON structure, not ZIP contents. It does not validate
 all numeric ranges, unique IDs, references, archive paths or asset bytes. It checks the shape

@@ -5,6 +5,7 @@ See the [README](README.md) for requirements, development commands and the modul
 
 - `animatorfx-model`: immutable document model, interpolation and `.afx` I/O; no JavaFX.
 - `animatorfx-player`: evaluation, rendering and playback.
+- `animatorfx-automation`: shared edits, snapshots and standalone CLI; no editor dependency.
 - `animatorfx-import`: SVG, Lottie and FXML import and Lottie export.
 - `animatorfx-editor`: authoring UI, document commands and AI integration.
 - `animatorfx-samples`: runtime-only demos and sample animations.
@@ -24,3 +25,6 @@ undo and asset handling remain consistent. JavaFX property accessors, getters an
 `final`; document the property on its `xxxProperty()` method, not its getter or setter.
 
 See the [native format reference](docs/format/README.md) for `.afx` structure and validation.
+See the [automation CLI](README.md#automation-cli) for standalone commands.
+Shared automation uses native values, not the editor AI fragment schema.
+Normal tests must not invoke `AiQualityEvaluation` main or make AI provider calls.

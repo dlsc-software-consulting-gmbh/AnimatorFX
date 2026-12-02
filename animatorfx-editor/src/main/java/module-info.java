@@ -1,5 +1,6 @@
 module com.dlsc.animatorfx.editor {
     requires com.dlsc.animatorfx.model;
+    requires com.dlsc.animatorfx.automation;
     requires com.dlsc.animatorfx.player;
     requires com.dlsc.animatorfx.importer;
     requires com.dlsc.animatorfx.samples;

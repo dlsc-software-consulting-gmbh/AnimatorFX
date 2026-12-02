@@ -1,5 +1,9 @@
 package com.dlsc.animatorfx.editor.doc;
 
+import com.dlsc.animatorfx.automation.CueOperations;
+import com.dlsc.animatorfx.automation.LayerEdits;
+import com.dlsc.animatorfx.automation.KeyframeOperations;
+import com.dlsc.animatorfx.automation.LayerOperations;
 import com.dlsc.animatorfx.editor.doc.Selection.KeyframeRef;
 import com.dlsc.animatorfx.model.Animatable;
 import com.dlsc.animatorfx.model.Animation;
@@ -10,7 +14,6 @@ import com.dlsc.animatorfx.model.Easing;
 import com.dlsc.animatorfx.model.Effect;
 import com.dlsc.animatorfx.model.Geometries;
 import com.dlsc.animatorfx.model.Geometry;
-import com.dlsc.animatorfx.model.GroupLayer;
 import com.dlsc.animatorfx.model.Keyframe;
 import com.dlsc.animatorfx.model.Layer;
 import com.dlsc.animatorfx.model.LayerBase;
@@ -21,9 +24,7 @@ import com.dlsc.animatorfx.model.MotionPath;
 import com.dlsc.animatorfx.model.PathData;
 import com.dlsc.animatorfx.model.PropertyRef;
 import com.dlsc.animatorfx.model.ShapeLayer;
-import com.dlsc.animatorfx.model.SlotLayer;
 import com.dlsc.animatorfx.model.SoundCue;
-import com.dlsc.animatorfx.model.Transform;
 import com.dlsc.animatorfx.model.Trim;
 import com.dlsc.animatorfx.model.Vec2;
 import com.dlsc.animatorfx.model.io.AnimationJson;
@@ -31,18 +32,12 @@ import com.dlsc.animatorfx.model.io.AnimationJson;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
 /**
@@ -57,7 +52,7 @@ public final class Commands {
 
     public static Command addLayer(String parentIdOrNull, int index, Layer layer) {
         Objects.requireNonNull(layer, "layer");
-        return command("Add Layer", a -> Layers.insert(a, parentIdOrNull, index, layer));
+        return command("Add Layer", a -> LayerOperations.addLayer(a, parentIdOrNull, index, layer));
     }
 
     /**
@@ -65,22 +60,7 @@ public final class Commands {
      */
     public static Command removeLayers(Collection<String> ids) {
         List<String> copy = List.copyOf(ids);
-        return command(copy.size() == 1 ? "Delete Layer" : "Delete Layers", before -> {
-            Animation after = before;
-            for (String id : copy) {
-                after = Layers.remove(after, id);
-            }
-            if (after == before) {
-                return before;
-            }
-            Set<String> removed = layerIds(before);
-            removed.removeAll(layerIds(after));
-            return after.withLayers(mapLayers(after.layers(), layer -> {
-                Mask mask = layer.base().mask();
-                return mask != null && removed.contains(mask.layerId())
-                        ? layer.withBase(layer.base().withMask(null)) : layer;
-            }));
-        });
+        return command(copy.size() == 1 ? "Delete Layer" : "Delete Layers", before -> LayerOperations.removeLayers(before, copy));
     }
 
     /**
@@ -93,27 +73,7 @@ public final class Commands {
      */
     public static Command duplicateLayers(Collection<String> ids) {
         Set<String> wanted = new LinkedHashSet<>(ids);
-        return command(wanted.size() == 1 ? "Duplicate Layer" : "Duplicate Layers", before -> {
-            List<Layer> originals = new ArrayList<>();
-            collectTopMost(before.layers(), wanted, originals);
-            Map<String, String> newIds = new HashMap<>();
-            for (Layer original : originals) {
-                for (Layer layer : subtree(original)) {
-                    newIds.put(layer.id(), UUID.randomUUID().toString());
-                }
-            }
-            Animation after = before;
-            Set<String> slotNames = slotNames(before);
-            for (Layer original : originals) {
-                Layer copy = translated(uniqueSlots(copy(original, newIds), slotNames), new Vec2(10, 10));
-                copy = copy.withBase(copy.base().withName(original.name() + " copy"));
-                String parentId = Layers.parentOf(after, original.id()).map(Layer::id).orElse(null);
-                List<Layer> siblings = parentId == null ? after.layers()
-                        : ((GroupLayer) Layers.find(after, parentId).orElseThrow()).children();
-                after = Layers.insert(after, parentId, indexOf(siblings, original.id()) + 1, copy);
-            }
-            return after;
-        });
+        return command(wanted.size() == 1 ? "Duplicate Layer" : "Duplicate Layers", before -> LayerOperations.duplicateLayers(before, wanted));
     }
 
     /**
@@ -122,42 +82,17 @@ public final class Commands {
      * Whatever nests layers deeper checks its result with this before it runs.
      */
     public static Optional<String> nestingObstacle(Animation animation) {
-        return exceeds(animation.layers(), AnimationJson.MAX_LAYER_DEPTH)
-                ? Optional.of("Layers cannot be nested deeper than " + AnimationJson.MAX_LAYER_DEPTH + " levels.")
-                : Optional.empty();
-    }
-
-    private static boolean exceeds(List<Layer> layers, int levelsLeft) {
-        if (layers.isEmpty()) {
-            return false;
-        }
-        if (levelsLeft == 0) {
-            return true;
-        }
-        for (Layer layer : layers) {
-            if (layer instanceof GroupLayer group && exceeds(group.children(), levelsLeft - 1)) {
-                return true;
-            }
-        }
-        return false;
+        return LayerOperations.nestingObstacle(animation);
     }
 
     /** The slot names the document uses. */
     public static Set<String> slotNames(Animation animation) {
-        Set<String> names = new HashSet<>();
-        for (SlotLayer slot : Layers.slots(animation)) {
-            names.add(slot.slotName());
-        }
-        return names;
+        return LayerOperations.slotNames(animation);
     }
 
     /** The first of "slot1", "slot2", … that is not among the names. */
     public static String nextSlotName(Set<String> used) {
-        int number = 1;
-        while (used.contains("slot" + number)) {
-            number++;
-        }
-        return "slot" + number;
+        return LayerOperations.nextSlotName(used);
     }
 
     /**
@@ -166,19 +101,7 @@ public final class Commands {
      * that are made unique one after the other do not collide with each other either.
      */
     public static Layer uniqueSlots(Layer layer, Set<String> used) {
-        if (layer instanceof SlotLayer slot) {
-            SlotLayer unique = used.contains(slot.slotName()) ? slot.withSlotName(nextSlotName(used)) : slot;
-            used.add(unique.slotName());
-            return unique;
-        }
-        if (layer instanceof GroupLayer group) {
-            List<Layer> children = new ArrayList<>();
-            for (Layer child : group.children()) {
-                children.add(uniqueSlots(child, used));
-            }
-            return group.withChildren(children);
-        }
-        return layer;
+        return LayerOperations.uniqueSlots(layer, used);
     }
 
     public static Command updateLayer(String name, String id, UnaryOperator<Layer> fn) {
@@ -188,7 +111,7 @@ public final class Commands {
 
     public static Command setProperty(String id, String key, Animatable<?> value) {
         Objects.requireNonNull(value, "value");
-        return command("Change " + label(key), a -> editLayer(a, id, layer -> LayerProperties.set(layer, key, value)));
+        return command("Change " + label(key), a -> LayerEdits.setProperty(a, id, key, value));
     }
 
     /**
@@ -201,9 +124,7 @@ public final class Commands {
      */
     public static Command setValueAt(String id, String key, double time, Object value, boolean autoKey) {
         Objects.requireNonNull(value, "value");
-        double at = keyTime(time);
-        return command("Change " + label(key), a -> editLayer(a, id,
-                layer -> LayerProperties.set(layer, key, valueAt(LayerProperties.get(layer, key), at, value, autoKey))));
+        return command("Change " + label(key), a -> LayerEdits.setValueAt(a, id, key, time, value, autoKey));
     }
 
     /**
@@ -211,9 +132,7 @@ public final class Commands {
      * there is a keyframe at that time already. A time before 0 counts as 0.
      */
     public static Command addKeyframe(String id, String key, double time) {
-        double at = keyTime(time);
-        return command("Add Keyframe", a -> editLayer(a, id,
-                layer -> LayerProperties.set(layer, key, withSampledKeyframe(LayerProperties.get(layer, key), at))));
+        return command("Add Keyframe", a -> KeyframeOperations.add(a, id, key, time));
     }
 
     /** A time a keyframe can have: not negative, and 0 for a time that is no number. */
@@ -222,13 +141,9 @@ public final class Commands {
     }
 
     public static Command removeKeyframes(Collection<KeyframeRef> refs) {
-        return keyframeCommand(refs.size() == 1 ? "Delete Keyframe" : "Delete Keyframes", refs, (value, ids) -> {
-            Animatable<?> result = value;
-            for (String keyframeId : ids) {
-                result = result.withoutKeyframe(keyframeId);
-            }
-            return result;
-        });
+        var copy = keyframeRefs(refs);
+        return command(copy.size() == 1 ? "Delete Keyframe" : "Delete Keyframes",
+                a -> KeyframeOperations.remove(a, copy));
     }
 
     /**
@@ -237,13 +152,15 @@ public final class Commands {
      * moved keyframes end at the same time, the one that was latest before the move stays.
      */
     public static Command moveKeyframes(Collection<KeyframeRef> refs, double deltaSeconds) {
-        return keyframeCommand(refs.size() == 1 ? "Move Keyframe" : "Move Keyframes", refs,
-                (value, ids) -> moved(value, ids, deltaSeconds));
+        var copy = keyframeRefs(refs);
+        return command(copy.size() == 1 ? "Move Keyframe" : "Move Keyframes",
+                a -> KeyframeOperations.move(a, copy, deltaSeconds));
     }
 
     public static Command setEasing(Collection<KeyframeRef> refs, Easing easing) {
         Objects.requireNonNull(easing, "easing");
-        return keyframeCommand("Change Easing", refs, (value, ids) -> withEasing(value, ids, easing));
+        var copy = keyframeRefs(refs);
+        return command("Change Easing", a -> KeyframeOperations.easing(a, copy, easing));
     }
 
     /**
@@ -252,7 +169,7 @@ public final class Commands {
      * its parent, its own mask is cleared and so are the masks that pointed to it.
      */
     public static Command moveLayer(String id, String newParentIdOrNull, int index) {
-        return command("Move Layer", before -> move(before, List.of(new LayerMove(id, newParentIdOrNull, index))));
+        return command("Move Layer", before -> LayerOperations.moveLayer(before, id, newParentIdOrNull, index));
     }
 
     /** One step of {@link #moveLayers}: a layer, its new parent ({@code null}: the top level) and its index there. */
@@ -267,29 +184,7 @@ public final class Commands {
      */
     public static Command moveLayers(List<LayerMove> moves) {
         List<LayerMove> copy = List.copyOf(moves);
-        return command(copy.size() == 1 ? "Move Layer" : "Move Layers", before -> move(before, copy));
-    }
-
-    private static Animation move(Animation before, List<LayerMove> moves) {
-        Animation moved = before;
-        Set<String> ids = new HashSet<>();
-        for (LayerMove move : moves) {
-            if (Layers.find(moved, move.id()).isPresent()) {
-                moved = Layers.move(moved, move.id(), move.parentId(), move.index());
-                ids.add(move.id());
-            }
-        }
-        if (ids.isEmpty()) {
-            return before;
-        }
-        Animation placed = moved;
-        Animation after = placed.withLayers(mapLayers(placed.layers(), layer -> {
-            Mask mask = layer.base().mask();
-            boolean concerned = mask != null && (ids.contains(layer.id()) || ids.contains(mask.layerId()));
-            return concerned && !areSiblings(placed, layer.id(), mask.layerId())
-                    ? layer.withBase(layer.base().withMask(null)) : layer;
-        }));
-        return after.layers().equals(before.layers()) ? before : after;
+        return command(copy.size() == 1 ? "Move Layer" : "Move Layers", before -> LayerOperations.moveLayers(before, copy.stream().map(m -> new LayerOperations.LayerMove(m.id(), m.parentId(), m.index())).toList()));
     }
 
     // ------------------------------------------------------------------ masks, effects, trim, motion paths
@@ -314,21 +209,7 @@ public final class Commands {
      * other would both disappear.
      */
     public static boolean canMask(Animation animation, String id, String maskLayerId) {
-        if (!areSiblings(animation, id, maskLayerId)
-                || Layers.find(animation, id).orElse(null) instanceof AudioLayer
-                || Layers.find(animation, maskLayerId).orElse(null) instanceof AudioLayer) {
-            return false;
-        }
-        Set<String> seen = new HashSet<>();
-        String current = maskLayerId;
-        while (current != null && seen.add(current)) {
-            Mask mask = Layers.find(animation, current).map(layer -> layer.base().mask()).orElse(null);
-            current = mask == null ? null : mask.layerId();
-            if (id.equals(current)) {
-                return false;
-            }
-        }
-        return true;
+        return LayerOperations.canMask(animation, id, maskLayerId);
     }
 
     /** Adds an effect after the effects the layer has. */
@@ -451,13 +332,6 @@ public final class Commands {
     }
 
     /** Whether the two layers are different children of the same parent. */
-    private static boolean areSiblings(Animation animation, String id, String otherId) {
-        if (id.equals(otherId) || Layers.find(animation, id).isEmpty() || Layers.find(animation, otherId).isEmpty()) {
-            return false;
-        }
-        return Objects.equals(Layers.parentOf(animation, id).map(Layer::id).orElse(null),
-                Layers.parentOf(animation, otherId).map(Layer::id).orElse(null));
-    }
 
     // ------------------------------------------------------------------ audio
 
@@ -521,15 +395,8 @@ public final class Commands {
      */
     public static Command addCue(SoundCue cue) {
         Objects.requireNonNull(cue, "cue");
-        return command("Add Cue", a -> {
-            SoundCue valid = inRange(a, cue);
-            if (valid == null || a.cues().stream().anyMatch(other -> other.id().equals(cue.id()))) {
-                return a;
-            }
-            List<SoundCue> cues = new ArrayList<>(a.cues());
-            cues.add(valid);
-            return a.withCues(cues);
-        });
+        return command("Add Cue", a -> CueOperations.add(a, cue.id(), cue.name(), cue.assetId(),
+                cue.time(), cue.volume(), cue.muted()));
     }
 
     /**
@@ -538,22 +405,7 @@ public final class Commands {
      */
     public static Command updateCue(String name, String cueId, UnaryOperator<SoundCue> fn) {
         Objects.requireNonNull(fn, "fn");
-        return command(name, a -> {
-            List<SoundCue> cues = new ArrayList<>(a.cues());
-            for (int i = 0; i < cues.size(); i++) {
-                SoundCue cue = cues.get(i);
-                if (cue.id().equals(cueId)) {
-                    SoundCue changed = inRange(a, fn.apply(cue));
-                    if (changed == null || changed.equals(cue) || (!changed.id().equals(cueId)
-                            && a.cues().stream().anyMatch(other -> other.id().equals(changed.id())))) {
-                        return a;
-                    }
-                    cues.set(i, changed);
-                    return a.withCues(cues);
-                }
-            }
-            return a;
-        });
+        return command(name, a -> CueOperations.tryUpdate(a, cueId, fn));
     }
 
     /** Moves a cue to a time, limited to the document. */
@@ -564,47 +416,13 @@ public final class Commands {
     public static Command removeCues(Collection<String> cueIds) {
         Set<String> ids = Set.copyOf(cueIds);
         return command(ids.size() == 1 ? "Delete Cue" : "Delete Cues", a -> {
-            List<SoundCue> cues = new ArrayList<>(a.cues());
-            return cues.removeIf(cue -> ids.contains(cue.id())) ? a.withCues(cues) : a;
+            return CueOperations.remove(a, ids);
         });
     }
 
     /** Whether the document has an audio asset with that id. */
     public static boolean isAudioAsset(Animation animation, String assetId) {
-        return animation.assets().stream().anyMatch(a -> a.kind() == Asset.Kind.AUDIO && a.id().equals(assetId));
-    }
-
-    /** The cue as a file can hold it, or {@code null} when it cannot be made valid. */
-    private static SoundCue inRange(Animation animation, SoundCue cue) {
-        if (cue == null || !Double.isFinite(cue.time()) || !Double.isFinite(cue.volume())
-                || !isAudioAsset(animation, cue.assetId())) {
-            return null;
-        }
-        double time = Math.clamp(cue.time(), 0, Math.max(0, animation.duration()));
-        double volume = Math.clamp(cue.volume(), 0, 1);
-        return time == cue.time() && volume == cue.volume() ? cue : cue.withTime(time).withVolume(volume);
-    }
-
-    /**
-     * The audio layer as a file can hold it: the model does not check ranges, the reader does.
-     * Volume within {@code 0..1} (1 for no number), balance within {@code -1..1} (0 for no
-     * number), the clip offset not negative.
-     */
-    private static AudioLayer inRange(AudioLayer layer) {
-        Animatable<Double> volume = limited(layer.volume(), 0, 1, 1);
-        Animatable<Double> balance = limited(layer.balance(), -1, 1, 0);
-        double offset = Double.isFinite(layer.clipOffset()) ? Math.max(0, layer.clipOffset()) : 0;
-        if (volume == layer.volume() && balance == layer.balance() && offset == layer.clipOffset()) {
-            return layer;
-        }
-        return layer.withVolume(volume).withBalance(balance).withClipOffset(offset);
-    }
-
-    private static Animatable<Double> limited(Animatable<Double> value, double min, double max, double fallback) {
-        boolean valid = value.isAnimated()
-                ? value.keyframes().stream().allMatch(k -> k.value() >= min && k.value() <= max)
-                : value.at(0) >= min && value.at(0) <= max;
-        return valid ? value : mapValues(value, v -> Double.isNaN(v) ? fallback : Math.clamp(v, min, max));
+        return CueOperations.isAudioAsset(animation, assetId);
     }
 
     public static Command setDocument(String name, UnaryOperator<Animation> fn) {
@@ -727,13 +545,7 @@ public final class Commands {
      */
     public static Command addLayers(String name, String parentIdOrNull, int index, List<Layer> layers) {
         List<Layer> copy = List.copyOf(layers);
-        return command(name, before -> {
-            Animation after = before;
-            for (int i = 0; i < copy.size(); i++) {
-                after = Layers.insert(after, parentIdOrNull, index + i, copy.get(i));
-            }
-            return after;
-        });
+        return command(name, before -> LayerOperations.addLayers(before, name, parentIdOrNull, index, copy));
     }
 
     /** How {@link #reorderLayers} moves layers among their siblings. */
@@ -759,10 +571,7 @@ public final class Commands {
     public static Command reorderLayers(Collection<String> ids, Order order) {
         Set<String> wanted = Set.copyOf(ids);
         Objects.requireNonNull(order, "order");
-        return command(order.label(), before -> {
-            List<Layer> layers = reorder(before.layers(), wanted, order);
-            return layers == before.layers() ? before : before.withLayers(layers);
-        });
+        return command(order.label(), before -> LayerOperations.reorderLayers(before, wanted, LayerOperations.Order.valueOf(order.name())));
     }
 
     /**
@@ -774,35 +583,7 @@ public final class Commands {
         Set<String> wanted = Set.copyOf(ids);
         Objects.requireNonNull(groupId, "groupId");
         Objects.requireNonNull(groupName, "groupName");
-        return command("Group", before -> {
-            if (wanted.isEmpty()) {
-                return before;
-            }
-            String first = wanted.iterator().next();
-            if (Layers.find(before, first).isEmpty()) {
-                return before;
-            }
-            String parentId = Layers.parentOf(before, first).map(Layer::id).orElse(null);
-            List<Layer> siblings = childrenOf(before, parentId);
-            List<Layer> members = siblings.stream().filter(l -> wanted.contains(l.id())).toList();
-            if (members.size() != wanted.size()) {
-                return before;
-            }
-            for (Layer sibling : siblings) {
-                Mask mask = sibling.base().mask();
-                if (mask != null && wanted.contains(sibling.id()) != wanted.contains(mask.layerId())
-                        && siblings.stream().anyMatch(l -> l.id().equals(mask.layerId()))) {
-                    return before;
-                }
-            }
-            int top = indexOf(siblings, members.get(members.size() - 1).id());
-            GroupLayer group = new GroupLayer(LayerBase.create(groupName, before.duration()).withId(groupId), members);
-            Animation after = before;
-            for (Layer member : members) {
-                after = Layers.remove(after, member.id());
-            }
-            return Layers.insert(after, parentId, top - (members.size() - 1), group);
-        });
+        return command("Group", before -> LayerOperations.groupLayers(before, wanted, groupId, groupName));
     }
 
     /**
@@ -810,15 +591,7 @@ public final class Commands {
      * user; empty when every group can be dissolved. Ids that are not groups are ignored.
      */
     public static Optional<String> ungroupObstacle(Animation animation, Collection<String> groupIds) {
-        for (String id : groupIds) {
-            if (Layers.find(animation, id).orElse(null) instanceof GroupLayer group) {
-                String obstacle = obstacle(group);
-                if (obstacle != null) {
-                    return Optional.of("Cannot ungroup \u201c" + group.name() + "\u201d: " + obstacle + ".");
-                }
-            }
-        }
-        return Optional.empty();
+        return LayerOperations.ungroupObstacle(animation, groupIds);
     }
 
     /**
@@ -830,30 +603,7 @@ public final class Commands {
      */
     public static Command ungroupLayers(Collection<String> groupIds) {
         List<String> copy = List.copyOf(groupIds);
-        return command("Ungroup", before -> {
-            Animation after = before;
-            Set<String> dissolved = new HashSet<>();
-            for (String id : copy) {
-                if (!(Layers.find(after, id).orElse(null) instanceof GroupLayer group) || obstacle(group) != null) {
-                    continue;
-                }
-                String parentId = Layers.parentOf(after, id).map(Layer::id).orElse(null);
-                int index = indexOf(childrenOf(after, parentId), id);
-                after = Layers.remove(after, id);
-                for (Layer child : group.children()) {
-                    after = Layers.insert(after, parentId, index++, baked(group, child));
-                }
-                dissolved.add(id);
-            }
-            if (dissolved.isEmpty()) {
-                return before;
-            }
-            return after.withLayers(mapLayers(after.layers(), layer -> {
-                Mask mask = layer.base().mask();
-                return mask != null && dissolved.contains(mask.layerId())
-                        ? layer.withBase(layer.base().withMask(null)) : layer;
-            }));
-        });
+        return command("Ungroup", before -> LayerOperations.ungroupLayers(before, copy));
     }
 
     /**
@@ -862,22 +612,7 @@ public final class Commands {
      * export names are cleared.
      */
     public static List<Layer> freshCopies(List<Layer> layers) {
-        Map<String, String> newIds = new HashMap<>();
-        for (Layer layer : layers) {
-            for (Layer member : subtree(layer)) {
-                newIds.put(member.id(), UUID.randomUUID().toString());
-            }
-        }
-        Set<String> fresh = new HashSet<>(newIds.values());
-        List<Layer> copies = new ArrayList<>();
-        for (Layer layer : layers) {
-            copies.add(copy(layer, newIds));
-        }
-        return mapLayers(copies, layer -> {
-            Mask mask = layer.base().mask();
-            return mask != null && !fresh.contains(mask.layerId())
-                    ? layer.withBase(layer.base().withMask(null)) : layer;
-        });
+        return LayerOperations.freshCopies(layers);
     }
 
     /**
@@ -885,22 +620,7 @@ public final class Commands {
      * An audio layer, which is nowhere, is returned as it is.
      */
     public static Layer translated(Layer layer, Vec2 delta) {
-        if (layer instanceof AudioLayer) {
-            return layer;
-        }
-        Transform transform = layer.base().transform();
-        LayerBase base = layer.base().withTransform(
-                transform.withPosition(mapValues(transform.position(), p -> p.plus(delta))));
-        MotionPath motion = base.motionPath();
-        if (motion != null) {
-            List<PathData.Contour> contours = new ArrayList<>();
-            for (PathData.Contour contour : motion.path().contours()) {
-                contours.add(new PathData.Contour(contour.vertices().stream()
-                        .map(v -> new PathData.Vertex(v.point().plus(delta), v.in(), v.out())).toList(), contour.closed()));
-            }
-            base = base.withMotionPath(motion.withPath(new PathData(contours)));
-        }
-        return layer.withBase(base);
+        return LayerOperations.translated(layer, delta);
     }
 
     private static Command command(String name, UnaryOperator<Animation> fn) {
@@ -923,325 +643,19 @@ public final class Commands {
         };
     }
 
-    private interface KeyframeEdit {
-        Animatable<?> apply(Animatable<?> value, Set<String> keyframeIds);
+    private static List<KeyframeOperations.Ref> keyframeRefs(Collection<KeyframeRef> refs) {
+        return refs.stream().map(ref -> new KeyframeOperations.Ref(ref.layerId(), ref.propertyKey(), ref.keyframeId())).toList();
     }
 
-    private static Command keyframeCommand(String name, Collection<KeyframeRef> refs, KeyframeEdit edit) {
-        Map<String, Map<String, Set<String>>> byLayer = new LinkedHashMap<>();
-        for (KeyframeRef ref : refs) {
-            byLayer.computeIfAbsent(ref.layerId(), k -> new LinkedHashMap<>())
-                    .computeIfAbsent(ref.propertyKey(), k -> new LinkedHashSet<>())
-                    .add(ref.keyframeId());
-        }
-        return command(name, before -> {
-            Animation after = before;
-            for (Map.Entry<String, Map<String, Set<String>>> entry : byLayer.entrySet()) {
-                after = editLayer(after, entry.getKey(), layer -> {
-                    Layer result = layer;
-                    for (Map.Entry<String, Set<String>> property : entry.getValue().entrySet()) {
-                        Animatable<?> value = LayerProperties.get(result, property.getKey());
-                        result = LayerProperties.set(result, property.getKey(), edit.apply(value, property.getValue()));
-                    }
-                    return result;
-                });
-            }
-            return after;
-        });
-    }
-
-    /**
-     * Like {@link Layers#replace}, but a result that equals the layer also counts as "no change".
-     * An audio layer is kept within what a file can hold, see {@link #inRange(AudioLayer)}.
-     */
     private static Animation editLayer(Animation animation, String id, UnaryOperator<Layer> fn) {
-        return Layers.replace(animation, id, layer -> {
-            Layer result = fn.apply(layer);
-            if (result instanceof AudioLayer audio) {
-                result = inRange(audio);
-            } else if (result instanceof VideoLayer video) {
-                double offset = Double.isFinite(video.clipOffset()) ? Math.max(0, video.clipOffset()) : 0;
-                double width = video.width() > 0 && Double.isFinite(video.width()) ? video.width() : 1;
-                double height = video.height() > 0 && Double.isFinite(video.height()) ? video.height() : 1;
-                result = video.withClipOffset(offset).withWidth(width).withHeight(height)
-                        .withVolume(limited(video.volume(), 0, 1, 1));
-            }
-            return layer.equals(result) ? layer : result;
-        });
-    }
-
-    // The cast is checked afterwards: LayerProperties.set rejects values of the wrong type.
-    @SuppressWarnings("unchecked")
-    private static <T> Animatable<T> valueAt(Animatable<T> current, double time, Object value, boolean autoKey) {
-        T typed = (T) value;
-        if (!autoKey && !current.isAnimated()) {
-            return Animatable.of(typed);
-        }
-        Easing easing = Easing.LINEAR;
-        for (Keyframe<T> keyframe : current.keyframes()) {
-            if (Math.abs(keyframe.time() - time) < Animatable.TIME_EPSILON) {
-                easing = keyframe.easing();
-            }
-        }
-        return current.withKeyframe(time, typed, easing);
-    }
-
-    private static <T> Animatable<T> withSampledKeyframe(Animatable<T> current, double time) {
-        for (Keyframe<T> keyframe : current.keyframes()) {
-            if (Math.abs(keyframe.time() - time) < Animatable.TIME_EPSILON) {
-                return current;
-            }
-        }
-        return current.withKeyframe(time, current.at(time), Easing.LINEAR);
-    }
-
-    private static <T> Animatable<T> moved(Animatable<T> value, Set<String> ids, double delta) {
-        if (!value.isAnimated() || !Double.isFinite(delta)) {
-            return value;
-        }
-        List<Keyframe<T>> moved = new ArrayList<>();
-        List<Keyframe<T>> unmoved = new ArrayList<>();
-        for (Keyframe<T> keyframe : value.keyframes()) {
-            if (ids.contains(keyframe.id())) {
-                double time = Math.max(0, keyframe.time() + delta);
-                Keyframe<T> shifted = new Keyframe<>(keyframe.id(), time, keyframe.value(), keyframe.easing());
-                moved.removeIf(other -> sameTime(other, shifted));
-                moved.add(shifted);
-            } else {
-                unmoved.add(keyframe);
-            }
-        }
-        if (moved.isEmpty()) {
-            return value;
-        }
-        unmoved.removeIf(keyframe -> moved.stream().anyMatch(other -> sameTime(other, keyframe)));
-        unmoved.addAll(moved);
-        return Animatable.keyframed(unmoved);
-    }
-
-    private static boolean sameTime(Keyframe<?> a, Keyframe<?> b) {
-        return Math.abs(a.time() - b.time()) < Animatable.TIME_EPSILON;
-    }
-
-    private static <T> Animatable<T> withEasing(Animatable<T> value, Set<String> ids, Easing easing) {
-        if (!value.isAnimated()) {
-            return value;
-        }
-        List<Keyframe<T>> list = new ArrayList<>();
-        for (Keyframe<T> keyframe : value.keyframes()) {
-            list.add(ids.contains(keyframe.id())
-                    ? new Keyframe<>(keyframe.id(), keyframe.time(), keyframe.value(), easing) : keyframe);
-        }
-        return Animatable.keyframed(list);
-    }
-
-    private static <T> Animatable<T> withFreshKeyframeIds(Animatable<T> value) {
-        List<Keyframe<T>> list = new ArrayList<>();
-        for (Keyframe<T> keyframe : value.keyframes()) {
-            list.add(new Keyframe<>(UUID.randomUUID().toString(), keyframe.time(), keyframe.value(), keyframe.easing()));
-        }
-        return Animatable.keyframed(list);
-    }
-
-    private static Layer copy(Layer original, Map<String, String> newIds) {
-        Layer copy = original;
-        if (copy instanceof GroupLayer group) {
-            List<Layer> children = new ArrayList<>();
-            for (Layer child : group.children()) {
-                children.add(copy(child, newIds));
-            }
-            copy = group.withChildren(children);
-        }
-        for (PropertyRef ref : LayerProperties.list(copy)) {
-            if (ref.value().isAnimated()) {
-                copy = LayerProperties.set(copy, ref.key(), withFreshKeyframeIds(ref.value()));
-            }
-        }
-        LayerBase base = copy.base().withId(newIds.get(original.id())).withExportName("");
-        Mask mask = base.mask();
-        if (mask != null && newIds.containsKey(mask.layerId())) {
-            base = base.withMask(new Mask(newIds.get(mask.layerId()), mask.mode()));
-        }
-        return copy.withBase(base);
-    }
-
-    private static void collectTopMost(List<Layer> layers, Set<String> wanted, List<Layer> out) {
-        for (Layer layer : layers) {
-            if (wanted.contains(layer.id())) {
-                out.add(layer);
-            } else if (layer instanceof GroupLayer group) {
-                collectTopMost(group.children(), wanted, out);
-            }
-        }
-    }
-
-    private static List<Layer> subtree(Layer layer) {
-        List<Layer> out = new ArrayList<>();
-        out.add(layer);
-        if (layer instanceof GroupLayer group) {
-            for (Layer child : group.children()) {
-                out.addAll(subtree(child));
-            }
-        }
-        return out;
-    }
-
-    private static int indexOf(List<Layer> layers, String id) {
-        for (int i = 0; i < layers.size(); i++) {
-            if (layers.get(i).id().equals(id)) {
-                return i;
-            }
-        }
-        throw new IllegalStateException("Layer is not in its parent: " + id);
-    }
-
-    private static Set<String> layerIds(Animation animation) {
-        Set<String> ids = new HashSet<>();
-        for (Layer layer : Layers.flatten(animation)) {
-            ids.add(layer.id());
-        }
-        return ids;
+        return LayerEdits.updateLayer(animation, id, fn);
     }
 
     /** Applies the function to every layer, children first, and keeps the instances of unchanged subtrees. */
-    private static List<Layer> mapLayers(List<Layer> layers, UnaryOperator<Layer> fn) {
-        List<Layer> out = new ArrayList<>(layers.size());
-        boolean changed = false;
-        for (Layer layer : layers) {
-            Layer result = layer;
-            if (result instanceof GroupLayer group) {
-                List<Layer> children = mapLayers(group.children(), fn);
-                if (children != group.children()) {
-                    result = group.withChildren(children);
-                }
-            }
-            result = fn.apply(result);
-            changed |= result != layer;
-            out.add(result);
-        }
-        return changed ? List.copyOf(out) : layers;
-    }
-
-    private static List<Layer> childrenOf(Animation animation, String parentIdOrNull) {
-        return parentIdOrNull == null ? animation.layers()
-                : ((GroupLayer) Layers.find(animation, parentIdOrNull).orElseThrow()).children();
-    }
-
-    private static <T> Animatable<T> mapValues(Animatable<T> value, UnaryOperator<T> fn) {
-        if (!value.isAnimated()) {
-            return Animatable.of(fn.apply(value.at(0)));
-        }
-        List<Keyframe<T>> list = new ArrayList<>();
-        for (Keyframe<T> keyframe : value.keyframes()) {
-            list.add(new Keyframe<>(keyframe.id(), keyframe.time(), fn.apply(keyframe.value()), keyframe.easing()));
-        }
-        return Animatable.keyframed(list);
-    }
-
-    private static List<Layer> reorder(List<Layer> layers, Set<String> wanted, Order order) {
-        List<Layer> result = new ArrayList<>(layers.size());
-        boolean changed = false;
-        for (Layer layer : layers) {
-            Layer mapped = layer;
-            if (layer instanceof GroupLayer group) {
-                List<Layer> children = reorder(group.children(), wanted, order);
-                if (children != group.children()) {
-                    mapped = group.withChildren(children);
-                    changed = true;
-                }
-            }
-            result.add(mapped);
-        }
-        Predicate<Layer> moves = layer -> wanted.contains(layer.id());
-        List<Layer> ordered = new ArrayList<>(result);
-        switch (order) {
-            case FRONT -> {
-                ordered.removeIf(moves);
-                result.stream().filter(moves).forEach(ordered::add);
-            }
-            case BACK -> {
-                ordered.removeIf(moves);
-                ordered.addAll(0, result.stream().filter(moves).toList());
-            }
-            case FORWARD -> {
-                for (int i = ordered.size() - 2; i >= 0; i--) {
-                    if (moves.test(ordered.get(i)) && !moves.test(ordered.get(i + 1))) {
-                        ordered.set(i, ordered.set(i + 1, ordered.get(i)));
-                    }
-                }
-            }
-            case BACKWARD -> {
-                for (int i = 1; i < ordered.size(); i++) {
-                    if (moves.test(ordered.get(i)) && !moves.test(ordered.get(i - 1))) {
-                        ordered.set(i, ordered.set(i - 1, ordered.get(i)));
-                    }
-                }
-            }
-        }
-        for (int i = 0; i < ordered.size() && !changed; i++) {
-            changed = ordered.get(i) != layers.get(i);
-        }
-        return changed ? List.copyOf(ordered) : layers;
-    }
 
     /** What keeps a group from being dissolved, or {@code null}. */
-    private static String obstacle(GroupLayer group) {
-        LayerBase base = base(group);
-        if (base.mask() != null || !base.effects().isEmpty() || base.motionPath() != null) {
-            return "it has a mask, effects or a motion path";
-        }
-        if (base.opacity().isAnimated()) {
-            return "its opacity is animated";
-        }
-        if (isIdentity(base.transform())) {
-            return null;
-        }
-        if (isAnimated(base.transform())) {
-            return "its transform is animated";
-        }
-        for (Layer child : group.children()) {
-            if (isAnimated(child.base().transform()) || child.base().motionPath() != null) {
-                return "it is transformed and the layer \u201c" + child.name() + "\u201d is animated";
-            }
-        }
-        return null;
-    }
-
-    private static LayerBase base(Layer layer) {
-        return layer.base();
-    }
-
-    private static boolean isAnimated(Transform t) {
-        return t.anchor().isAnimated() || t.position().isAnimated() || t.scale().isAnimated()
-                || t.rotation().isAnimated() || t.skew().isAnimated();
-    }
-
-    private static boolean isIdentity(Transform t) {
-        return !isAnimated(t) && Matrices.isIdentity(t.matrixAt(0));
-    }
 
     /** The child as it has to be outside its group to look the same; see {@link #obstacle}. */
-    private static Layer baked(GroupLayer group, Layer child) {
-        LayerBase base = child.base();
-        LayerBase groupBase = group.base();
-        if (!isIdentity(groupBase.transform())) {
-            Transform t = base.transform();
-            Matrices.Decomposed d = Matrices.decompose(
-                    Matrices.multiply(groupBase.transform().matrixAt(0), t.matrixAt(0)), t.anchor().at(0));
-            base = base.withTransform(new Transform(t.anchor(), Animatable.of(d.position()), Animatable.of(d.scale()),
-                    Animatable.of(d.rotation()), Animatable.of(d.skew())));
-        }
-        double groupOpacity = groupBase.opacity().at(0);
-        if (groupOpacity != 1) {
-            base = base.withOpacity(mapValues(base.opacity(), o -> o * groupOpacity));
-        }
-        double in = Math.max(base.inPoint(), groupBase.inPoint());
-        double out = Math.max(in, Math.min(base.outPoint(), groupBase.outPoint()));
-        if (in != base.inPoint() || out != base.outPoint()) {
-            base = base.withInPoint(in).withOutPoint(out);
-        }
-        return base == child.base() ? child : child.withBase(base);
-    }
 
     /** "transform.position" gives "Position", "stroke.dashOffset" gives "Stroke Dash Offset". */
     static String label(String key) {
