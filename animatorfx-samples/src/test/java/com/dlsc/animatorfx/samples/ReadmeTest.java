@@ -65,18 +65,30 @@ class ReadmeTest {
     }
 
     private static List<String> blocks(String language) throws IOException {
+        return blocks(language, readme());
+    }
+
+    private static List<String> blocks(String language, String text) {
         List<String> blocks = new ArrayList<>();
-        Matcher matcher = Pattern.compile("```" + language + "\\R(.*?)```", Pattern.DOTALL).matcher(readme());
+        Matcher matcher = Pattern.compile("```" + language + "\\R(.*?)```", Pattern.DOTALL).matcher(text);
         while (matcher.find()) {
             blocks.add(matcher.group(1));
         }
         return blocks;
     }
 
+    private static List<String> formatExamples() throws IOException {
+        String text = readme();
+        int start = text.indexOf("## The `.afx` format");
+        int end = text.indexOf("\n## Importers", start);
+        assertTrue(start >= 0 && end > start, "format section is present");
+        return blocks("json", text.substring(start, end));
+    }
+
     @Test
     void theFormatExampleLoadsAndAnimates() throws IOException {
-        List<String> json = blocks("json");
-        assertEquals(2, json.size(), "the README has two JSON examples");
+        List<String> json = formatExamples();
+        assertEquals(2, json.size(), "the format section has two JSON examples");
         AnimationFile file = AnimationIO.read(new ByteArrayInputStream(json.get(0).getBytes(StandardCharsets.UTF_8)));
         Animation animation = file.animation();
         assertEquals("pulse", animation.name());
@@ -100,7 +112,7 @@ class ReadmeTest {
     /** The second example needs its sound in the archive, so it is read as a document without assets' content. */
     @Test
     void theSoundExampleIsAValidDocument() throws IOException {
-        String json = blocks("json").get(1);
+        String json = formatExamples().get(1);
         Animation animation = AnimationJson.fromJson(Json.parse(json));
         assertEquals("jingle", animation.name());
         assertEquals(Animation.CURRENT_FORMAT, animation.formatVersion());
@@ -133,7 +145,7 @@ class ReadmeTest {
         assertEquals(animation, AnimationIO.read(new ByteArrayInputStream(out.toByteArray())).animation());
 
         // the first example states the current version as well
-        assertTrue(blocks("json").get(0).contains("\"formatVersion\": " + Animation.CURRENT_FORMAT + ","));
+        assertTrue(formatExamples().get(0).contains("\"formatVersion\": " + Animation.CURRENT_FORMAT + ","));
     }
 
     @Test

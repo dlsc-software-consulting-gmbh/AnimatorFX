@@ -389,6 +389,25 @@ class EditorDocumentTest {
     }
 
     @Test
+    void executeWithAssetsKeepsOnlyCandidateAssetBytesWhenReplacingAssets() {
+        EditorDocument document = EditorDocument.untitled();
+        Asset oldAsset = new Asset("old", Asset.Kind.IMAGE, "assets/old.png", "old.png");
+        Asset newAsset = new Asset("new", Asset.Kind.IMAGE, "assets/new.png", "new.png");
+        document.addAsset(oldAsset, new byte[]{1});
+
+        document.execute(Commands.setDocument("Replace asset", before -> before.withAssets(List.of(newAsset))),
+                Map.of(newAsset, new byte[]{2}));
+
+        assertEquals(List.of("new"), List.copyOf(document.getFileContent().assets().keySet()));
+        assertArrayEquals(new byte[]{2}, document.getFileContent().assets().get("new"));
+        document.undo();
+        assertArrayEquals(new byte[]{1}, document.getFileContent().assets().get("old"));
+        document.redo();
+        assertArrayEquals(new byte[]{2}, document.getFileContent().assets().get("new"));
+        assertEquals(List.of("new"), List.copyOf(document.getFileContent().assets().keySet()));
+    }
+
+    @Test
     void anImportedDocumentIsUntitledDirtyAndNamedAfterItsAnimation(@TempDir Path dir) throws IOException {
         Animation animation = Animation.create("logo", 100, 50, 2);
         EditorDocument document = EditorDocument.imported(new AnimationFile(animation, Map.of()));

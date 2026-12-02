@@ -26,7 +26,7 @@ class SidePanelTabsTest extends EditorUiTest {
             layout();
             run(() -> {
                 SidePanel panel = window.getSidePanel();
-                assertEquals(SessionState.Layout.DEFAULT.sideDivider(), window.getLayoutState().sideDivider(), 0.005);
+                assertDefaultWidthOrGrownForTabs(panel);
                 Bounds panelBounds = panel.localToScene(panel.getLayoutBounds());
                 Set<Node> tabs = panel.getTabPane().lookupAll(".tab-header-area > .headers-region > .tab");
                 assertEquals(3, tabs.size());
@@ -56,5 +56,37 @@ class SidePanelTabsTest extends EditorUiTest {
                 }
             });
         }
+    }
+
+    @Test
+    void theSidePanelGrowsSoThatWiderTabTitlesStillFit() {
+        // fonts on other platforms (e.g. DejaVu Sans on Linux) are wider than the macOS system font
+        run(() -> window.getSidePanel().getTabPane().setStyle("-fx-font-size: 17px;"));
+        layout();
+        // the panel learns about its wider tabs in the first pass and grows in the next one
+        layout();
+        run(() -> {
+            SidePanel panel = window.getSidePanel();
+            assertTrue(window.getLayoutState().sideDivider() < SessionState.Layout.DEFAULT.sideDivider() - 0.005,
+                    "the panel did not grow");
+            assertDefaultWidthOrGrownForTabs(panel);
+            Node headers = panel.getTabPane().lookup(".tab-header-area > .headers-region");
+            Bounds clip = headers.localToScene(headers.getClip().getBoundsInParent());
+            Set<Node> tabs = panel.getTabPane().lookupAll(".tab-header-area > .headers-region > .tab");
+            for (Node tab : tabs) {
+                Bounds bounds = tab.localToScene(tab.getLayoutBounds());
+                assertTrue(bounds.getMaxX() <= clip.getMaxX() + 0.5,
+                        "tab " + bounds + " is clipped at " + clip.getMaxX());
+            }
+        });
+    }
+
+    // with wider fonts than the macOS system font the panel may grow beyond its default width to fit the tab titles
+    private void assertDefaultWidthOrGrownForTabs(SidePanel panel) {
+        double divider = window.getLayoutState().sideDivider();
+        double defaultDivider = SessionState.Layout.DEFAULT.sideDivider();
+        assertTrue(Math.abs(divider - defaultDivider) <= 0.005
+                        || divider < defaultDivider && Math.abs(panel.getWidth() - panel.minWidth(-1)) <= 1,
+                "divider " + divider + ", panel " + panel.getWidth() + " of at least " + panel.minWidth(-1));
     }
 }

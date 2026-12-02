@@ -83,8 +83,11 @@ class SamplesInEditorTest extends EditorUiTest {
     /** What a file argument does (AnimatorApp hands every argument to FileActions.open). */
     @Test
     void theBareJsonExampleOfTheReadmeOpensAsADocument() throws IOException {
+        String readme = Files.readString(Path.of("..", "README.md"));
+        int formatSection = readme.indexOf("## The `.afx` format");
+        assertTrue(formatSection >= 0);
         Matcher json = Pattern.compile("```json\\R(.*?)```", Pattern.DOTALL)
-                .matcher(Files.readString(Path.of("..", "README.md")));
+                .matcher(readme.substring(formatSection));
         assertTrue(json.find());
         Path file = dir.resolve("pulse.json");
         Files.writeString(file, json.group(1));

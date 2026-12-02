@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+if [ -n "${JAVA_HOME:-}" ]; then
+    JAVA="$JAVA_HOME/bin/java"
+else
+    JAVA=java
+fi
+exec "$JAVA" --enable-native-access=javafx.graphics --module-path "$DIR/lib" \
+    -m com.dlsc.animatorfx.automation/com.dlsc.animatorfx.automation.cli.Main "$@"

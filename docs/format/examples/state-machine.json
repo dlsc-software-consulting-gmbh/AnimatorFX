@@ -1,0 +1,35 @@
+{
+  "formatVersion": 4,
+  "name": "state machine",
+  "width": 120,
+  "height": 120,
+  "duration": 2,
+  "markers": [
+    {"name": "idle", "start": 0, "end": 1},
+    {"name": "working", "start": 1, "end": 2}
+  ],
+  "layers": [
+    {
+      "type": "shape",
+      "id": "dot",
+      "name": "Dot",
+      "geometry": {"type": "ellipse", "size": [40, 40]},
+      "transform": {"position": [40, 40]},
+      "fill": {"type": "solid", "color": "#6366F1"}
+    }
+  ],
+  "stateMachines": [
+    {
+      "name": "status",
+      "initialState": "idle",
+      "states": [
+        {"name": "idle", "marker": "idle", "loop": true, "x": 0, "y": 0},
+        {"name": "working", "marker": "working", "loop": true, "x": 180, "y": 0}
+      ],
+      "transitions": [
+        {"source": "idle", "target": "working", "event": "start"},
+        {"source": "working", "target": "idle", "event": "stop"}
+      ]
+    }
+  ]
+}
