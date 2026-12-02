@@ -20,12 +20,24 @@ final class Limits {
     static final int MAX_POINTS = 1000;
 
     private final Warnings warnings;
+    private final int maximumLayers;
+    private final boolean strict;
     private int layers;
     private int depth;
     private boolean stopped;
 
     Limits(Warnings warnings) {
+        this(warnings, MAX_LAYERS, false);
+    }
+
+    Limits(Warnings warnings, int maximumLayers, boolean strict) {
         this.warnings = warnings;
+        this.maximumLayers = maximumLayers;
+        this.strict = strict;
+    }
+
+    boolean strict() {
+        return strict;
     }
 
     /** Whether the value is a finite number of a magnitude a document can have. */
@@ -50,7 +62,8 @@ final class Limits {
      *         must be converted then
      */
     boolean layer() {
-        if (layers >= MAX_LAYERS) {
+        if (layers >= maximumLayers) {
+            if (strict) throw new Exceeded("SVG conversion exceeds " + maximumLayers + " layers");
             stopped = true;
             stopped(warnings);
             return false;
@@ -76,6 +89,7 @@ final class Limits {
      */
     boolean enter() {
         if (depth >= MAX_DEPTH - 1) {
+            if (strict) throw new Exceeded("SVG conversion exceeds the native nesting limit");
             tooDeep();
             return false;
         }
@@ -94,5 +108,11 @@ final class Limits {
     static void tooDeep(Warnings warnings) {
         warnings.once("Nesting deeper than " + MAX_DEPTH + " levels is not supported; the deeper content was"
                 + " skipped");
+    }
+
+    static final class Exceeded extends RuntimeException {
+        Exceeded(String message) {
+            super(message);
+        }
     }
 }

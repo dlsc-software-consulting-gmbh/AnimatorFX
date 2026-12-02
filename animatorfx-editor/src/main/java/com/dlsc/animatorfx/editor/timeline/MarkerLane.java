@@ -6,7 +6,11 @@ import com.dlsc.animatorfx.editor.ui.Palette.Tone;
 import com.dlsc.animatorfx.editor.ui.TiledCanvas;
 import com.dlsc.animatorfx.model.Animation;
 import com.dlsc.animatorfx.model.Marker;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import javafx.css.PseudoClass;
 import javafx.geometry.VPos;
@@ -24,7 +28,8 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Region;
 
 /**
- * The lane under the ruler that shows the markers as amber ranges with their names. A click
+ * The lane under the ruler that shows the markers as amber ranges with their names. Markers that
+ * overlap in time are stacked in rows, and the lane grows so that all of them stay visible. A click
  * selects a marker, dragging its body moves it and dragging an end resizes it, both snapped to
  * frames unless Alt is held. A double-click on a marker renames it (names are unique; the
  * editor says so inline), a double-click on free space adds one. Delete removes the selected
@@ -96,10 +101,10 @@ public final class MarkerLane extends Region {
         setOnMousePressed(this::pressed);
         setOnMouseDragged(this::dragged);
         setOnMouseReleased(this::released);
-        setOnMouseMoved(e -> setCursor(hitAt(e.getX()).filter(h -> h.part() != Part.BODY).isPresent()
+        setOnMouseMoved(e -> setCursor(hitAt(e.getX(), e.getY()).filter(h -> h.part() != Part.BODY).isPresent()
                 ? Cursor.H_RESIZE : Cursor.DEFAULT));
         setOnContextMenuRequested(e -> {
-            Optional<Hit> hit = hitAt(e.getX());
+            Optional<Hit> hit = hitAt(e.getX(), e.getY());
             if (doc() != null && hit.isPresent()) {
                 requestFocus();
                 timeline.setSelectedMarker(hit.get().marker().name());
@@ -119,16 +124,58 @@ public final class MarkerLane extends Region {
         return timeline.getDocument();
     }
 
-    /** The marker at an x coordinate, the one drawn last first; its ends count a few pixels wide. */
-    public Optional<Hit> hitAt(double x) {
+    /**
+     * The row of each marker: markers are taken by start time and each goes into the first row
+     * where it does not overlap the marker before it. Markers that only touch share a row.
+     */
+    static Map<String, Integer> rows(List<Marker> markers) {
+        List<Marker> sorted = new ArrayList<>(markers);
+        sorted.sort(Comparator.comparingDouble(Marker::start));
+        List<Double> rowEnds = new ArrayList<>();
+        Map<String, Integer> rows = new HashMap<>();
+        for (Marker marker : sorted) {
+            int row = 0;
+            while (row < rowEnds.size() && rowEnds.get(row) > marker.start() + 1e-9) {
+                row++;
+            }
+            if (row == rowEnds.size()) {
+                rowEnds.add(marker.end());
+            } else {
+                rowEnds.set(row, marker.end());
+            }
+            rows.put(marker.name(), row);
+        }
+        return rows;
+    }
+
+    /** The number of rows that the markers need, at least one. */
+    int rowCount() {
+        EditorDocument doc = doc();
+        if (doc == null) {
+            return 1;
+        }
+        return Math.max(1, rows(doc.getAnimation().markers()).values().stream()
+                .mapToInt(row -> row + 1).max().orElse(1));
+    }
+
+    /**
+     * The marker at a position, the one drawn last first; its ends count a few pixels wide. The
+     * y coordinate picks the row.
+     */
+    public Optional<Hit> hitAt(double x, double y) {
         EditorDocument doc = doc();
         if (doc == null) {
             return Optional.empty();
         }
         TimeScale scale = timeline.getScale();
         List<Marker> markers = doc.getAnimation().markers();
+        Map<String, Integer> rows = rows(markers);
+        int row = (int) Math.floor(y / TimelineView.MARKER_HEIGHT);
         for (int i = markers.size() - 1; i >= 0; i--) {
             Marker marker = markers.get(i);
+            if (rows.get(marker.name()) != row) {
+                continue;
+            }
             double start = scale.toX(marker.start());
             double end = scale.toX(marker.end());
             if (x < start - GRIP || x > end + GRIP) {
@@ -184,7 +231,7 @@ public final class MarkerLane extends Region {
             markerMenu.hide();
         }
         doc.getSelection().cueIds().clear();
-        Optional<Hit> hit = hitAt(event.getX());
+        Optional<Hit> hit = hitAt(event.getX(), event.getY());
         timeline.setSelectedMarker(hit.map(h -> h.marker().name()).orElse(null));
         grabbed = hit.orElse(null);
         pressX = event.getX();
@@ -328,9 +375,11 @@ public final class MarkerLane extends Region {
             return;
         }
         double x = Math.clamp(timeline.getScale().toX(marker.get().start()), 0, Math.max(0, getWidth() - 120));
-        renameField.resizeRelocate(x, 0, 110, getHeight() - 1);
+        double y = rows(doc().getAnimation().markers()).get(renaming) * TimelineView.MARKER_HEIGHT;
+        double rowHeight = TimelineView.MARKER_HEIGHT - 1;
+        renameField.resizeRelocate(x, y, 110, rowHeight);
         double errorWidth = renameError.prefWidth(-1);
-        renameError.resizeRelocate(x + 114, 0, errorWidth, getHeight() - 1);
+        renameError.resizeRelocate(x + 114, y, errorWidth, rowHeight);
     }
 
     // ------------------------------------------------------------------ drawing
@@ -358,23 +407,26 @@ public final class MarkerLane extends Region {
             g.setFont(fontProbe.getFont());
             g.setTextBaseline(VPos.CENTER);
             g.setLineWidth(1);
+            Map<String, Integer> rows = rows(animation.markers());
+            double rowHeight = TimelineView.MARKER_HEIGHT;
             for (Marker marker : animation.markers()) {
                 double x1 = Math.round(scale.toX(marker.start()));
                 double x2 = Math.max(x1 + 2, Math.round(scale.toX(marker.end())));
                 if (x2 < 0 || x1 > width) {
                     continue;
                 }
+                double top = rows.get(marker.name()) * rowHeight;
                 boolean selected = marker.name().equals(timeline.getSelectedMarker());
                 g.setFill(palette.get(selected ? Tone.KEY_BAR : Tone.KEY_SOFT));
-                g.fillRoundRect(x1, 2, x2 - x1, height - 5, 3, 3);
+                g.fillRoundRect(x1, top + 2, x2 - x1, rowHeight - 5, 3, 3);
                 g.setStroke(palette.get(Tone.KEY, selected ? 1 : 0.55));
-                g.strokeRoundRect(x1 + 0.5, 2.5, x2 - x1 - 1, height - 6, 3, 3);
+                g.strokeRoundRect(x1 + 0.5, top + 2.5, x2 - x1 - 1, rowHeight - 6, 3, 3);
                 g.save();
                 g.beginPath();
-                g.rect(x1, 0, x2 - x1 - 3, height);
+                g.rect(x1, top, x2 - x1 - 3, rowHeight);
                 g.clip();
                 g.setFill(palette.get(Tone.KEY));
-                g.fillText(marker.name(), x1 + 5, (height - 1) / 2);
+                g.fillText(marker.name(), x1 + 5, top + (rowHeight - 1) / 2);
                 g.restore();
             }
         }

@@ -1,0 +1,27 @@
+{
+  "formatVersion": 4,
+  "name": "pulse",
+  "width": 120,
+  "height": 120,
+  "duration": 1,
+  "layers": [
+    {
+      "type": "shape",
+      "id": "dot",
+      "name": "Dot",
+      "transform": {
+        "anchor": [30, 30],
+        "position": [60, 60],
+        "scale": {
+          "keyframes": [
+            {"id": "start", "t": 0, "v": [1, 1], "e": [0.37, 0, 0.63, 1]},
+            {"id": "peak", "t": 0.5, "v": [1.5, 1.5], "e": [0.37, 0, 0.63, 1]},
+            {"id": "end", "t": 1, "v": [1, 1]}
+          ]
+        }
+      },
+      "geometry": {"type": "ellipse", "size": [60, 60]},
+      "fill": {"type": "solid", "color": "#6366F1"}
+    }
+  ]
+}

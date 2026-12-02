@@ -42,6 +42,7 @@
     <modules>
         <module>animatorfx-model</module>
         <module>animatorfx-player</module>
+        <module>animatorfx-automation</module>
         <module>animatorfx-import</module>
         <module>animatorfx-editor</module>
         <module>animatorfx-samples</module>
@@ -101,6 +102,11 @@
             <dependency>
                 <groupId>com.dlsc.animatorfx</groupId>
                 <artifactId>animatorfx-player</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.dlsc.animatorfx</groupId>
+                <artifactId>animatorfx-automation</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

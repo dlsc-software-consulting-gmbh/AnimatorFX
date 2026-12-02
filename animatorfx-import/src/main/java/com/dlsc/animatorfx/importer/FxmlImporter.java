@@ -120,13 +120,21 @@ public final class FxmlImporter {
             throw new IOException("The root of the FXML is not a node but "
                     + (loaded == null ? "nothing" : loaded.getClass().getName()));
         }
+        return fromNodes(root, loader.getNamespace(), name(fxml), warnings, false);
+    }
 
+    static Result fromNodes(Node root, Map<String, Object> namespace, String name, Warnings warnings,
+                            boolean confined) throws IOException {
         Parent sceneRoot = root instanceof Parent parent ? parent : new Group(root);
         Scene scene = new Scene(sceneRoot);
         sceneRoot.applyCss();
         if (sceneRoot.isResizable()) {
             double width = sceneRoot.prefWidth(-1);
             double height = sceneRoot.prefHeight(width);
+            if (confined && (!Double.isFinite(width) || !Double.isFinite(height)
+                    || width > MAX_PREVIEW_SIZE || height > MAX_PREVIEW_SIZE)) {
+                throw new IOException("Confined FXML layout exceeds the dimension limit");
+            }
             boolean usable = width > 0 && height > 0 && Double.isFinite(width) && Double.isFinite(height);
             sceneRoot.resize(usable ? width : FALLBACK_WIDTH, usable ? height : FALLBACK_HEIGHT);
         }
@@ -135,23 +143,32 @@ public final class FxmlImporter {
 
         Bounds layout = root.getLayoutBounds();
         Point2D origin = root.localToScene(layout.getMinX(), layout.getMinY());
+        if (confined) {
+            confinedBounds(layout);
+            if (!Double.isFinite(origin.getX()) || !Double.isFinite(origin.getY())) {
+                throw new IOException("Confined FXML has a non-finite layout origin");
+            }
+            warnings.add("Confined FXML imports slots without preview images");
+        }
         boolean sized = layout.getWidth() > 0 && layout.getHeight() > 0;
-        String name = name(fxml);
         Animation animation = Animation.create(name, sized ? layout.getWidth() : FALLBACK_WIDTH,
                 sized ? layout.getHeight() : FALLBACK_HEIGHT, DURATION);
 
         List<Layer> layers = new ArrayList<>();
         List<SlotPreview> previews = new ArrayList<>();
-        for (Map.Entry<Node, String> entry : slotNodes(loader.getNamespace(), sceneRoot, scene, warnings)) {
+        for (Map.Entry<Node, String> entry : slotNodes(namespace, sceneRoot, scene, warnings)) {
             Node node = entry.getKey();
             String slotName = entry.getValue();
             // The layout bounds are what a host lays out and resizes; the visual bounds can be
             // larger (a button's background reaches below it, effects spill over).
             Bounds bounds = node.localToScene(node.getLayoutBounds());
+            if (confined) confinedBounds(bounds);
             Transform transform = Transform.at(bounds.getMinX() - origin.getX(), bounds.getMinY() - origin.getY());
             layers.add(new SlotLayer(LayerBase.create(slotName, DURATION).withTransform(transform), slotName,
                     bounds.getWidth(), bounds.getHeight(), transform));
-            if (bounds.getWidth() > MAX_PREVIEW_SIZE || bounds.getHeight() > MAX_PREVIEW_SIZE) {
+            if (confined) {
+                continue;
+            } else if (bounds.getWidth() > MAX_PREVIEW_SIZE || bounds.getHeight() > MAX_PREVIEW_SIZE) {
                 noPreview(warnings);
             } else if (bounds.getWidth() >= 1 && bounds.getHeight() >= 1) {
                 SnapshotParameters parameters = new SnapshotParameters();
@@ -169,6 +186,15 @@ public final class FxmlImporter {
         }
         Animation checked = DocumentCheck.repair(animation.withLayers(layers), warnings);
         return new Result(new AnimationFile(checked, Map.of()), previews, warnings.lines());
+    }
+
+    private static void confinedBounds(Bounds bounds) throws IOException {
+        if (!Double.isFinite(bounds.getMinX()) || !Double.isFinite(bounds.getMinY())
+                || Math.abs(bounds.getMinX()) > MAX_PREVIEW_SIZE || Math.abs(bounds.getMinY()) > MAX_PREVIEW_SIZE
+                || !(bounds.getWidth() > 0) || !(bounds.getHeight() > 0)
+                || bounds.getWidth() > MAX_PREVIEW_SIZE || bounds.getHeight() > MAX_PREVIEW_SIZE) {
+            throw new IOException("Confined FXML bounds must be finite and between 0 and 4096");
+        }
     }
 
     private static void noPreview(Warnings warnings) {
@@ -240,7 +266,7 @@ public final class FxmlImporter {
         return ordered;
     }
 
-    private static boolean isIdentifier(String name) {
+    static boolean isIdentifier(String name) {
         return !name.isEmpty() && Character.isJavaIdentifierStart(name.charAt(0))
                 && name.chars().skip(1).allMatch(Character::isJavaIdentifierPart);
     }

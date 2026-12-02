@@ -284,11 +284,12 @@ public final class LayerTreeColumn extends Region {
     void refresh() {
         double width = getWidth();
         double height = getHeight();
-        double mainHeader = TimelineView.RULER_HEIGHT + TimelineView.MARKER_HEIGHT;
+        double mainHeader = TimelineView.RULER_HEIGHT + timeline.markerLaneHeight();
         header.resizeRelocate(0, 0, width, mainHeader);
         cueHeader.resizeRelocate(0, mainHeader, width, TimelineView.CUE_HEIGHT);
-        double bodyHeight = Math.max(0, height - TimelineView.HEADER_HEIGHT);
-        body.resizeRelocate(0, TimelineView.HEADER_HEIGHT, width, bodyHeight);
+        double headerHeight = timeline.headerHeight();
+        double bodyHeight = Math.max(0, height - headerHeight);
+        body.resizeRelocate(0, headerHeight, width, bodyHeight);
         Rectangle clip = (Rectangle) body.getClip();
         clip.setWidth(width);
         clip.setHeight(bodyHeight);

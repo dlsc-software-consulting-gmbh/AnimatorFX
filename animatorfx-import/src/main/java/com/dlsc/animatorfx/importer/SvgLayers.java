@@ -60,13 +60,21 @@ final class SvgLayers {
     private boolean clipIncomplete;
 
     SvgLayers(Map<String, Element> ids, Warnings warnings, double viewportWidth, double viewportHeight) {
+        this(ids, warnings, viewportWidth, viewportHeight, new Limits(warnings));
+    }
+
+    SvgLayers(Map<String, Element> ids, Warnings warnings, double viewportWidth, double viewportHeight, Limits limits) {
         this.ids = ids;
         this.warnings = warnings;
         this.viewportWidth = viewportWidth;
         this.viewportHeight = viewportHeight;
         this.viewportDiagonal = Math.hypot(viewportWidth, viewportHeight) / Math.sqrt(2);
         this.gradients = new SvgGradients(ids, warnings, viewportWidth, viewportHeight);
-        this.limits = new Limits(warnings);
+        this.limits = limits;
+    }
+
+    void rootLayer() {
+        limits.layer();
     }
 
     List<Asset> assets() {
@@ -243,6 +251,12 @@ final class SvgLayers {
         if (target == null) {
             warnings.add("References that cannot be resolved are ignored", "<use> element", "<use> elements");
             return null;
+        }
+        if (limits.strict() && expanding.contains(target)) {
+            throw new Limits.Exceeded("Cyclic SVG use references");
+        }
+        if (limits.strict() && expanding.size() >= 32) {
+            throw new Limits.Exceeded("SVG use reference depth exceeds 32 levels");
         }
         if (!expanding.add(target)) {
             warnings.add("Circular references are ignored", "<use> element", "<use> elements");
