@@ -115,7 +115,7 @@ artifacts it uses (`javafx-controls`, `javafx-media` and what those need) transi
 | Runtime (`model`, `player`) | 21 or later | 21 or later: `javafx.base`, `javafx.graphics`, `javafx.controls`, `javafx.media` | none |
 | Editor and importers | JDK 27 | 27.0.1 | AtlantaFX 3.0.0, Ikonli 12.4.0, GemsFX 4.16.0 (editor only) |
 
-Building the whole project needs **JDK 27**; the included Maven wrapper pins Maven 3.9.11.
+Building the whole project needs **JDK 27**; the included Maven wrapper pins Maven 3.10.1.
 Use `./mvnw` (or `mvnw.cmd` on Windows) instead of `mvn` in the commands below if Maven is not installed.
 The runtime modules are compiled with
 `--release 21` against JavaFX 21.0.13.
@@ -894,6 +894,8 @@ edge to trim the end, or Alt-drag the body to slip the source under the unchange
 Clip gestures snap to document frames. No thumbnail strip or video-sound waveform is generated.
 
 ## The `.afx` format
+
+See the [native format reference](docs/format/README.md) for the schema and complete field details.
 
 An `.afx` file is a zip archive:
 

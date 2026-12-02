@@ -1,0 +1,32 @@
+{
+  "formatVersion": 4,
+  "name": "group",
+  "width": 200,
+  "height": 120,
+  "duration": 2,
+  "layers": [
+    {
+      "type": "group",
+      "id": "badge",
+      "name": "Badge",
+      "transform": {"position": [40, 20]},
+      "children": [
+        {
+          "type": "shape",
+          "id": "background",
+          "name": "Background",
+          "geometry": {"type": "rect", "size": [120, 80], "cornerRadius": 12},
+          "fill": {"type": "solid", "color": "#334155"}
+        },
+        {
+          "type": "shape",
+          "id": "dot",
+          "name": "Dot",
+          "transform": {"position": [45, 25]},
+          "geometry": {"type": "ellipse", "size": [30, 30]},
+          "fill": {"type": "solid", "color": "#38BDF8"}
+        }
+      ]
+    }
+  ]
+}
