@@ -40,6 +40,7 @@ public final class LottieExporter {
      */
     public static LottieExport convert(AnimationFile file) throws IOException {
         Objects.requireNonNull(file, "file");
+        LottieExportBudget.check(file);
         Warnings warnings = new Warnings();
         LottieDocumentWriter writer = new LottieDocumentWriter(file, warnings);
         String json = JsonWriter.write(writer.document());

@@ -28,6 +28,12 @@ public final class Samples {
     /** The animation used by the download workflow demonstration. */
     public static final String DOWNLOAD_WORKFLOW = "download-workflow";
 
+    /** The smart home dashboard, four coordinated state machines in one animation. */
+    public static final String SMART_HOME = "smart-home";
+
+    /** The music player, three coordinated state machines in one animation. */
+    public static final String MUSIC_PLAYER = "music-player";
+
     private Samples() {
     }
 

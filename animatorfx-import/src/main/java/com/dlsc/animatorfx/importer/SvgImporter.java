@@ -51,6 +51,19 @@ public final class SvgImporter {
      * @throws IOException if the input cannot be read or is not an SVG document
      */
     public static ImportResult read(InputStream in, String name) throws IOException {
+        return read(in, name, false);
+    }
+
+    /** Uses the native conversion traversal and fails before a confined import can be truncated. */
+    static void checkBudget(byte[] bytes) throws IOException {
+        try {
+            read(new java.io.ByteArrayInputStream(bytes), "SVG budget preflight", true);
+        } catch (Limits.Exceeded e) {
+            throw new IOException(e.getMessage(), e);
+        }
+    }
+
+    private static ImportResult read(InputStream in, String name, boolean confined) throws IOException {
         Element root = parse(in).getDocumentElement();
         if (root == null || !"svg".equals(root.getLocalName()) || !isSvg(root)) {
             throw new IOException("Not an SVG document: the root element is <"
@@ -68,11 +81,12 @@ public final class SvgImporter {
                 : fit(viewBox, width, height, root.getAttribute("preserveAspectRatio"), warnings);
 
         SvgLayers layers = new SvgLayers(ids, warnings, viewBox == null ? width : viewBox[2],
-                viewBox == null ? height : viewBox[3]);
+                viewBox == null ? height : viewBox[3], new Limits(warnings, confined ? 4096 : Limits.MAX_LAYERS, confined));
         SvgStyle style = SvgStyle.of(root, null);
         List<Layer> content = layers.children(root, style);
         double opacity = SvgLayers.opacity(style, warnings);
         if (!Matrix.isIdentity(rootMatrix) || opacity != 1) {
+            if (confined) layers.rootLayer();
             String id = root.getAttribute("id");
             LayerBase base = LayerBase.create(id.isEmpty() ? "svg" : id, DURATION)
                     .withTransform(Matrix.decompose(rootMatrix)).withOpacity(Animatable.of(opacity));

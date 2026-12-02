@@ -107,7 +107,12 @@ public final class MainWindow {
     private final AiChat aiChat;
     private final TimelineView timelineView = new TimelineView();
     private final StackPane canvasSlot = new StackPane(canvasView);
-    private final StackPane sideSlot = new StackPane(sidePanel);
+    private final StackPane sideSlot = new StackPane(sidePanel) {
+        @Override
+        protected double computeMinWidth(double height) {
+            return Math.max(220, super.computeMinWidth(height));
+        }
+    };
     private final StackPane timelineSlot = new StackPane(timelineView);
     private final SplitPane upperSplit = new SplitPane(canvasSlot, sideSlot);
     private final SplitPane mainSplit = new SplitPane();
@@ -211,7 +216,6 @@ public final class MainWindow {
         toolBar.setOnStateMachines(this::showStateMachines);
 
         canvasSlot.setMinSize(0, 0);
-        sideSlot.setMinWidth(220);
         timelineSlot.setMinHeight(80);
         upperSplit.getStyleClass().add("upper-split");
         BorderPane upper = new BorderPane(upperSplit);

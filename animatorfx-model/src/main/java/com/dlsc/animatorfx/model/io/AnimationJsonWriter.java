@@ -40,6 +40,16 @@ import java.util.function.Function;
  */
 final class AnimationJsonWriter {
 
+    static Object value(com.dlsc.animatorfx.model.PropertyRef.ValueType type, Object value) {
+        return switch (type) {
+            case NUMBER -> (Double) value;
+            case VEC2 -> vec2((Vec2) value);
+            case COLOR -> ((Rgba) value).toHex();
+            case PAINT -> paint((Paint) value);
+            case PATH -> path((PathData) value);
+        };
+    }
+
     private AnimationJsonWriter() {
     }
 
@@ -125,7 +135,7 @@ final class AnimationJsonWriter {
      * @param depth the nesting of the layer; 1 for a top-level layer
      * @throws IllegalArgumentException if the layer is nested deeper than the format allows
      */
-    private static Map<String, Object> layer(Layer layer, double duration, int depth) {
+    static Map<String, Object> layer(Layer layer, double duration, int depth) {
         if (depth > AnimationJson.MAX_LAYER_DEPTH) {
             throw new IllegalArgumentException("Layers are nested deeper than " + AnimationJson.MAX_LAYER_DEPTH
                     + " levels: " + layer.name());
@@ -197,6 +207,109 @@ final class AnimationJsonWriter {
             }
         }
         return json;
+    }
+
+    static Map<String, Object> layerDetails(Layer layer, double duration) {
+        Map<String, Object> json = layer(layer, duration, 1);
+        LayerBase base = layer.base();
+        json.putIfAbsent("name", base.name());
+        json.putIfAbsent("exportName", base.exportName());
+        json.putIfAbsent("visible", base.visible());
+        json.putIfAbsent("locked", base.locked());
+        json.putIfAbsent("inPoint", base.inPoint());
+        json.putIfAbsent("outPoint", base.outPoint());
+        if (!json.containsKey("transform")) json.put("transform", transform(base.transform()));
+        if (!json.containsKey("opacity")) json.put("opacity", number(base.opacity()));
+        json.putIfAbsent("mask", null);
+        json.putIfAbsent("effects", List.of());
+        json.putIfAbsent("motionPath", null);
+        completeTransform(object(json.get("transform")), base.transform());
+        if (base.motionPath() != null) {
+            object(json.get("motionPath")).putIfAbsent("orientToPath", base.motionPath().orientToPath());
+        }
+        List<?> effects = (List<?>) json.get("effects");
+        for (int i = 0; i < base.effects().size(); i++) {
+            if (base.effects().get(i) instanceof Effect.DropShadow shadow) {
+                Map<String, Object> detail = object(effects.get(i));
+                if (!detail.containsKey("color")) detail.put("color", color(shadow.color()));
+                if (!detail.containsKey("offsetX")) detail.put("offsetX", number(shadow.offsetX()));
+                if (!detail.containsKey("offsetY")) detail.put("offsetY", number(shadow.offsetY()));
+                if (!detail.containsKey("spread")) detail.put("spread", number(shadow.spread()));
+            }
+        }
+        switch (layer) {
+            case ShapeLayer shape -> {
+                if (!json.containsKey("fill")) json.put("fill", animatable(shape.fill(), AnimationJsonWriter::paint));
+                json.putIfAbsent("stroke", null);
+                json.putIfAbsent("trim", null);
+                if (shape.geometry() instanceof Geometry.Rect rect) {
+                    Map<String, Object> geometry = object(json.get("geometry"));
+                    if (!geometry.containsKey("cornerRadius")) geometry.put("cornerRadius", number(rect.cornerRadius()));
+                }
+                if (shape.stroke() != null) completeStroke(object(json.get("stroke")), shape.stroke());
+                if (shape.trim() != null) completeTrim(object(json.get("trim")), shape.trim());
+            }
+            case TextLayer text -> {
+                json.putIfAbsent("fontFamily", text.fontFamily());
+                json.putIfAbsent("fontAsset", text.fontAssetId());
+                if (!json.containsKey("fontSize")) json.put("fontSize", number(text.fontSize()));
+                json.putIfAbsent("fontWeight", name(text.fontWeight()));
+                json.putIfAbsent("italic", text.italic());
+                json.putIfAbsent("alignment", name(text.alignment()));
+                if (!json.containsKey("fill")) json.put("fill", animatable(text.fill(), AnimationJsonWriter::paint));
+                json.putIfAbsent("stroke", null);
+                if (text.stroke() != null) completeStroke(object(json.get("stroke")), text.stroke());
+            }
+            case SlotLayer slot -> {
+                if (!json.containsKey("restTransform")) json.put("restTransform", transform(slot.restTransform()));
+                completeTransform(object(json.get("restTransform")), slot.restTransform());
+            }
+            case AudioLayer audio -> {
+                json.putIfAbsent("clipOffset", audio.clipOffset());
+                if (!json.containsKey("volume")) json.put("volume", number(audio.volume()));
+                if (!json.containsKey("balance")) json.put("balance", number(audio.balance()));
+                json.putIfAbsent("loop", audio.loop());
+                json.putIfAbsent("muted", audio.muted());
+            }
+            case VideoLayer video -> {
+                json.putIfAbsent("clipOffset", video.clipOffset());
+                if (!json.containsKey("volume")) json.put("volume", number(video.volume()));
+                json.putIfAbsent("loop", video.loop());
+                json.putIfAbsent("muted", video.muted());
+            }
+            case GroupLayer ignored -> { }
+            case ImageLayer ignored -> { }
+        }
+        return json;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> object(Object value) {
+        return (Map<String, Object>) value;
+    }
+
+    private static void completeTransform(Map<String, Object> json, Transform value) {
+        if (!json.containsKey("anchor")) json.put("anchor", vec2(value.anchor()));
+        if (!json.containsKey("position")) json.put("position", vec2(value.position()));
+        if (!json.containsKey("scale")) json.put("scale", vec2(value.scale()));
+        if (!json.containsKey("rotation")) json.put("rotation", number(value.rotation()));
+        if (!json.containsKey("skew")) json.put("skew", vec2(value.skew()));
+    }
+
+    private static void completeStroke(Map<String, Object> json, Stroke value) {
+        if (!json.containsKey("paint")) json.put("paint", animatable(value.paint(), AnimationJsonWriter::paint));
+        if (!json.containsKey("width")) json.put("width", number(value.width()));
+        json.putIfAbsent("cap", name(value.cap()));
+        json.putIfAbsent("join", name(value.join()));
+        json.putIfAbsent("miterLimit", value.miterLimit());
+        json.putIfAbsent("dashArray", value.dashArray());
+        if (!json.containsKey("dashOffset")) json.put("dashOffset", number(value.dashOffset()));
+    }
+
+    private static void completeTrim(Map<String, Object> json, Trim value) {
+        if (!json.containsKey("start")) json.put("start", number(value.start()));
+        if (!json.containsKey("end")) json.put("end", number(value.end()));
+        if (!json.containsKey("offset")) json.put("offset", number(value.offset()));
     }
 
     private static void base(Map<String, Object> json, LayerBase base, double duration) {
@@ -375,7 +488,7 @@ final class AnimationJsonWriter {
         return json;
     }
 
-    private static <T> Map<String, Object> keyframe(Keyframe<T> keyframe, Function<T, Object> valueWriter) {
+    static <T> Map<String, Object> keyframe(Keyframe<T> keyframe, Function<T, Object> valueWriter) {
         Map<String, Object> json = new LinkedHashMap<>();
         json.put("id", keyframe.id());
         json.put("t", keyframe.time());

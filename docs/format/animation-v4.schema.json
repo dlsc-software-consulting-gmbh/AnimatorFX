@@ -1,0 +1,306 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AnimatorFX animation.json, format version 4",
+  "description": "Structural validation only; the native reader validates references and other semantic constraints.",
+  "type": "object",
+  "required": ["formatVersion", "width", "height", "duration"],
+  "properties": {
+    "formatVersion": { "const": 4 },
+    "name": { "type": ["string", "null"] },
+    "width": { "type": "number" },
+    "height": { "type": "number" },
+    "frameRate": { "type": ["number", "null"] },
+    "duration": { "type": "number" },
+    "background": { "anyOf": [{ "$ref": "#/$defs/color" }, { "type": "null" }] },
+    "markers": { "type": ["array", "null"], "items": { "$ref": "#/$defs/marker" } },
+    "assets": { "type": ["array", "null"], "items": { "$ref": "#/$defs/asset" } },
+    "layers": { "type": ["array", "null"], "items": { "$ref": "#/$defs/layer" } },
+    "cues": { "type": ["array", "null"], "items": { "$ref": "#/$defs/cue" } },
+    "stateMachines": { "type": ["array", "null"], "items": { "$ref": "#/$defs/stateMachine" } }
+  },
+  "$defs": {
+    "color": {
+      "type": "string", "pattern": "^#(.{6}|.{8})$",
+      "description": "Hexadecimal channels; the native reader validates individual digits."
+    },
+    "vec2": {
+      "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" }
+    },
+    "easing": {
+      "anyOf": [
+        { "enum": ["linear", "hold"] },
+        { "type": "array", "minItems": 4, "maxItems": 4,
+          "prefixItems": [
+            { "type": "number", "minimum": 0, "maximum": 1 }, { "type": "number" },
+            { "type": "number", "minimum": 0, "maximum": 1 }, { "type": "number" }
+          ]
+        }
+      ]
+    },
+    "keyframe": {
+      "type": "object", "required": ["t", "v"],
+      "properties": {
+        "id": { "type": ["string", "null"] },
+        "t": { "type": "number", "minimum": 0 },
+        "e": { "anyOf": [{ "$ref": "#/$defs/easing" }, { "type": "null" }] }
+      }
+    },
+    "numberAnimation": {
+      "anyOf": [
+        { "type": "number" },
+        { "type": "object", "required": ["keyframes"],
+          "properties": { "keyframes": { "type": "array", "minItems": 1,
+            "items": { "allOf": [{ "$ref": "#/$defs/keyframe" },
+              { "properties": { "v": { "type": "number" } } }] } } } }
+      ]
+    },
+    "vec2Animation": {
+      "anyOf": [
+        { "$ref": "#/$defs/vec2" },
+        { "type": "object", "required": ["keyframes"],
+          "properties": { "keyframes": { "type": "array", "minItems": 1,
+            "items": { "allOf": [{ "$ref": "#/$defs/keyframe" },
+              { "properties": { "v": { "$ref": "#/$defs/vec2" } } }] } } } }
+      ]
+    },
+    "colorAnimation": {
+      "anyOf": [
+        { "$ref": "#/$defs/color" },
+        { "type": "object", "required": ["keyframes"],
+          "properties": { "keyframes": { "type": "array", "minItems": 1,
+            "items": { "allOf": [{ "$ref": "#/$defs/keyframe" },
+              { "properties": { "v": { "$ref": "#/$defs/color" } } }] } } } }
+      ]
+    },
+    "paintAnimation": {
+      "anyOf": [
+        { "$ref": "#/$defs/paint" },
+        { "type": "object", "required": ["keyframes"],
+          "properties": { "keyframes": { "type": "array", "minItems": 1,
+            "items": { "allOf": [{ "$ref": "#/$defs/keyframe" },
+              { "properties": { "v": { "$ref": "#/$defs/paint" } } }] } } } }
+      ]
+    },
+    "pathAnimation": {
+      "anyOf": [
+        { "$ref": "#/$defs/path" },
+        { "type": "object", "required": ["keyframes"],
+          "properties": { "keyframes": { "type": "array", "minItems": 1,
+            "items": { "allOf": [{ "$ref": "#/$defs/keyframe" },
+              { "properties": { "v": { "$ref": "#/$defs/path" } } }] } } } }
+      ]
+    },
+    "transform": {
+      "type": "object",
+      "properties": {
+        "anchor": { "anyOf": [{ "$ref": "#/$defs/vec2Animation" }, { "type": "null" }] },
+        "position": { "anyOf": [{ "$ref": "#/$defs/vec2Animation" }, { "type": "null" }] },
+        "scale": { "anyOf": [{ "$ref": "#/$defs/vec2Animation" }, { "type": "null" }] },
+        "rotation": { "anyOf": [{ "$ref": "#/$defs/numberAnimation" }, { "type": "null" }] },
+        "skew": { "anyOf": [{ "$ref": "#/$defs/vec2Animation" }, { "type": "null" }] }
+      }
+    },
+    "path": {
+      "type": "object", "required": ["contours"],
+      "properties": { "contours": { "type": "array", "items": { "$ref": "#/$defs/contour" } } }
+    },
+    "contour": {
+      "type": "object",
+      "properties": {
+        "closed": { "type": ["boolean", "null"] },
+        "v": { "type": ["array", "null"], "items": {
+          "type": "array", "items": { "type": "number" },
+          "anyOf": [{ "minItems": 2, "maxItems": 2 }, { "minItems": 6, "maxItems": 6 }]
+        } }
+      }
+    },
+    "paint": {
+      "type": "object", "required": ["type"],
+      "properties": { "type": { "enum": ["none", "solid", "linear", "radial"] } },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "solid" } } }, "then": {
+          "required": ["color"], "properties": { "color": { "$ref": "#/$defs/color" } } } },
+        { "if": { "properties": { "type": { "const": "linear" } } }, "then": {
+          "required": ["start", "end", "stops"], "properties": {
+            "start": { "$ref": "#/$defs/vec2" }, "end": { "$ref": "#/$defs/vec2" },
+            "stops": { "type": "array", "items": { "$ref": "#/$defs/stop" } }
+          } } },
+        { "if": { "properties": { "type": { "const": "radial" } } }, "then": {
+          "required": ["center", "radius", "stops"], "properties": {
+            "center": { "$ref": "#/$defs/vec2" }, "radius": { "type": "number" },
+            "stops": { "type": "array", "items": { "$ref": "#/$defs/stop" } }
+          } } }
+      ]
+    },
+    "stop": {
+      "type": "object", "required": ["offset", "color"],
+      "properties": { "offset": { "type": "number" }, "color": { "$ref": "#/$defs/color" } }
+    },
+    "geometry": {
+      "type": "object", "required": ["type"],
+      "properties": { "type": { "enum": ["rect", "ellipse", "line", "polygon", "star", "path"] } },
+      "allOf": [
+        { "if": { "properties": { "type": { "enum": ["rect", "ellipse"] } } }, "then": {
+          "required": ["size"], "properties": { "size": { "$ref": "#/$defs/vec2Animation" } } } },
+        { "if": { "properties": { "type": { "const": "rect" } } }, "then": {
+          "properties": { "cornerRadius": { "anyOf": [{ "$ref": "#/$defs/numberAnimation" }, { "type": "null" }] } } } },
+        { "if": { "properties": { "type": { "const": "line" } } }, "then": {
+          "required": ["start", "end"], "properties": {
+            "start": { "$ref": "#/$defs/vec2Animation" }, "end": { "$ref": "#/$defs/vec2Animation" }
+          } } },
+        { "if": { "properties": { "type": { "const": "polygon" } } }, "then": {
+          "required": ["sides", "radius"], "properties": {
+            "sides": { "type": "integer", "minimum": 3, "maximum": 2147483647 },
+            "radius": { "$ref": "#/$defs/numberAnimation" }
+          } } },
+        { "if": { "properties": { "type": { "const": "star" } } }, "then": {
+          "required": ["points", "outerRadius", "innerRadius"], "properties": {
+            "points": { "type": "integer", "minimum": 2, "maximum": 2147483647 },
+            "outerRadius": { "$ref": "#/$defs/numberAnimation" },
+            "innerRadius": { "$ref": "#/$defs/numberAnimation" }
+          } } },
+        { "if": { "properties": { "type": { "const": "path" } } }, "then": {
+          "required": ["path"], "properties": { "path": { "$ref": "#/$defs/pathAnimation" } } } }
+      ]
+    },
+    "stroke": {
+      "type": "object", "properties": {
+        "paint": { "anyOf": [{ "$ref": "#/$defs/paintAnimation" }, { "type": "null" }] },
+        "width": { "anyOf": [{ "$ref": "#/$defs/numberAnimation" }, { "type": "null" }] },
+        "cap": { "enum": ["butt", "round", "square", null] },
+        "join": { "enum": ["miter", "round", "bevel", null] },
+        "miterLimit": { "type": ["number", "null"] },
+        "dashArray": { "type": ["array", "null"], "items": { "type": "number" } },
+        "dashOffset": { "anyOf": [{ "$ref": "#/$defs/numberAnimation" }, { "type": "null" }] }
+      }
+    },
+    "trim": {
+      "type": "object", "properties": {
+        "start": { "anyOf": [{ "$ref": "#/$defs/numberAnimation" }, { "type": "null" }] },
+        "end": { "anyOf": [{ "$ref": "#/$defs/numberAnimation" }, { "type": "null" }] },
+        "offset": { "anyOf": [{ "$ref": "#/$defs/numberAnimation" }, { "type": "null" }] }
+      }
+    },
+    "mask": {
+      "type": "object", "required": ["layer", "mode"],
+      "properties": { "layer": { "type": "string" }, "mode": { "enum": ["clip", "alpha"] } }
+    },
+    "effect": {
+      "type": "object", "required": ["type"],
+      "properties": { "type": { "enum": ["blur", "dropShadow", "glow"] } },
+      "allOf": [
+        { "if": { "properties": { "type": { "enum": ["blur", "dropShadow"] } } }, "then": {
+          "required": ["radius"], "properties": { "radius": { "$ref": "#/$defs/numberAnimation" } } } },
+        { "if": { "properties": { "type": { "const": "glow" } } }, "then": {
+          "required": ["level"], "properties": { "level": { "$ref": "#/$defs/numberAnimation" } } } },
+        { "if": { "properties": { "type": { "const": "dropShadow" } } }, "then": {
+          "properties": {
+            "color": { "anyOf": [{ "$ref": "#/$defs/colorAnimation" }, { "type": "null" }] },
+            "offsetX": { "anyOf": [{ "$ref": "#/$defs/numberAnimation" }, { "type": "null" }] },
+            "offsetY": { "anyOf": [{ "$ref": "#/$defs/numberAnimation" }, { "type": "null" }] },
+            "spread": { "anyOf": [{ "$ref": "#/$defs/numberAnimation" }, { "type": "null" }] }
+          } } }
+      ]
+    },
+    "motionPath": {
+      "type": "object", "required": ["path", "progress"],
+      "properties": {
+        "path": { "$ref": "#/$defs/path" },
+        "progress": { "$ref": "#/$defs/numberAnimation" },
+        "orientToPath": { "type": ["boolean", "null"] }
+      }
+    },
+    "layer": {
+      "type": "object", "required": ["type"],
+      "properties": {
+        "type": { "enum": ["shape", "text", "image", "group", "slot", "audio", "video"] },
+        "id": { "type": ["string", "null"] }, "name": { "type": ["string", "null"] },
+        "exportName": { "type": ["string", "null"] },
+        "visible": { "type": ["boolean", "null"] }, "locked": { "type": ["boolean", "null"] },
+        "inPoint": { "type": ["number", "null"] }, "outPoint": { "type": ["number", "null"] },
+        "transform": { "anyOf": [{ "$ref": "#/$defs/transform" }, { "type": "null" }] },
+        "opacity": { "anyOf": [{ "$ref": "#/$defs/numberAnimation" }, { "type": "null" }] },
+        "mask": { "anyOf": [{ "$ref": "#/$defs/mask" }, { "type": "null" }] },
+        "effects": { "type": ["array", "null"], "items": { "$ref": "#/$defs/effect" } },
+        "motionPath": { "anyOf": [{ "$ref": "#/$defs/motionPath" }, { "type": "null" }] }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "shape" } } }, "then": {
+          "required": ["geometry"], "properties": {
+            "geometry": { "$ref": "#/$defs/geometry" },
+            "fill": { "anyOf": [{ "$ref": "#/$defs/paintAnimation" }, { "type": "null" }] },
+            "stroke": { "anyOf": [{ "$ref": "#/$defs/stroke" }, { "type": "null" }] },
+            "trim": { "anyOf": [{ "$ref": "#/$defs/trim" }, { "type": "null" }] }
+          } } },
+        { "if": { "properties": { "type": { "const": "text" } } }, "then": {
+          "required": ["text"], "properties": {
+            "text": { "type": "string" }, "fontFamily": { "type": ["string", "null"] },
+            "fontAsset": { "type": ["string", "null"] },
+            "fontSize": { "anyOf": [{ "$ref": "#/$defs/numberAnimation" }, { "type": "null" }] },
+            "fontWeight": { "enum": ["normal", "bold", null] }, "italic": { "type": ["boolean", "null"] },
+            "alignment": { "enum": ["left", "center", "right", null] },
+            "fill": { "anyOf": [{ "$ref": "#/$defs/paintAnimation" }, { "type": "null" }] },
+            "stroke": { "anyOf": [{ "$ref": "#/$defs/stroke" }, { "type": "null" }] }
+          } } },
+        { "if": { "properties": { "type": { "const": "group" } } }, "then": {
+          "properties": { "children": { "type": ["array", "null"], "items": { "$ref": "#/$defs/layer" } } } } },
+        { "if": { "properties": { "type": { "enum": ["image", "video"] } } }, "then": {
+          "required": ["asset", "width", "height"], "properties": {
+            "asset": { "type": "string" }, "width": { "type": "number" }, "height": { "type": "number" }
+          } } },
+        { "if": { "properties": { "type": { "const": "slot" } } }, "then": {
+          "required": ["slotName", "width", "height"], "properties": {
+            "slotName": { "type": "string" }, "width": { "type": "number" }, "height": { "type": "number" },
+            "restTransform": { "anyOf": [{ "$ref": "#/$defs/transform" }, { "type": "null" }] }
+          } } },
+        { "if": { "properties": { "type": { "enum": ["audio", "video"] } } }, "then": {
+          "required": ["asset"], "properties": {
+            "asset": { "type": "string" }, "clipOffset": { "type": ["number", "null"], "minimum": 0 },
+            "volume": { "anyOf": [{ "$ref": "#/$defs/numberAnimation" }, { "type": "null" }] },
+            "loop": { "type": ["boolean", "null"] }, "muted": { "type": ["boolean", "null"] }
+          } } },
+        { "if": { "properties": { "type": { "const": "audio" } } }, "then": {
+          "properties": { "balance": { "anyOf": [{ "$ref": "#/$defs/numberAnimation" }, { "type": "null" }] } } } },
+        { "if": { "properties": { "type": { "const": "video" } } }, "then": {
+          "properties": { "width": { "exclusiveMinimum": 0 }, "height": { "exclusiveMinimum": 0 } } } }
+      ]
+    },
+    "marker": {
+      "type": "object", "required": ["name", "start", "end"],
+      "properties": { "name": { "type": "string" }, "start": { "type": "number" }, "end": { "type": "number" } }
+    },
+    "asset": {
+      "type": "object", "required": ["id", "kind", "path"],
+      "properties": { "id": { "type": "string" }, "kind": { "enum": ["image", "font", "audio", "video"] },
+        "path": { "type": "string" }, "name": { "type": ["string", "null"] } }
+    },
+    "cue": {
+      "type": "object", "required": ["t", "asset"],
+      "properties": {
+        "id": { "type": ["string", "null"] }, "name": { "type": ["string", "null"] },
+        "t": { "type": "number", "minimum": 0 }, "asset": { "type": "string" },
+        "volume": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "muted": { "type": ["boolean", "null"] }
+      }
+    },
+    "stateMachine": {
+      "type": "object", "required": ["name", "initialState"],
+      "properties": {
+        "name": { "type": "string" }, "initialState": { "type": "string" },
+        "states": { "type": ["array", "null"], "items": { "$ref": "#/$defs/state" } },
+        "transitions": { "type": ["array", "null"], "items": { "$ref": "#/$defs/transition" } }
+      }
+    },
+    "state": {
+      "type": "object", "required": ["name", "marker"],
+      "properties": { "name": { "type": "string" }, "marker": { "type": "string" },
+        "loop": { "type": ["boolean", "null"] }, "x": { "type": ["number", "null"] },
+        "y": { "type": ["number", "null"] } }
+    },
+    "transition": {
+      "type": "object", "required": ["source", "target"],
+      "properties": { "source": { "type": "string" }, "target": { "type": "string" },
+        "event": { "type": ["string", "null"] } }
+    }
+  }
+}
