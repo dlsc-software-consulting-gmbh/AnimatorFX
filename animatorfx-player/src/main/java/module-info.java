@@ -1,3 +1,10 @@
+/**
+ * Provides JavaFX playback, evaluation and rendering of AnimatorFX animations.
+ *
+ * <p>Used to embed animations in applications, preview them in the editor and
+ * render frames through automation. Supports application-bound slots,
+ * state-machine playback, audio/video layers and sound cues.
+ */
 // Qualified-export targets are not on the module path when this module compiles.
 @SuppressWarnings("module")
 module com.dlsc.animatorfx.player {

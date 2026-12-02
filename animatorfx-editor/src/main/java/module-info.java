@@ -1,3 +1,10 @@
+/**
+ * Provides the JavaFX application for creating, editing and previewing animations.
+ *
+ * <p>Combines the canvas, timeline, inspectors, undoable document commands,
+ * asset management and session persistence with playback, format conversion
+ * and built-in AI-assisted generation and chat.
+ */
 module com.dlsc.animatorfx.editor {
     requires com.dlsc.animatorfx.model;
     requires com.dlsc.animatorfx.automation;
