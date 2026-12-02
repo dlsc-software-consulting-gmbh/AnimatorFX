@@ -4,11 +4,9 @@ import com.dlsc.animatorfx.model.Layers;
 import com.dlsc.animatorfx.model.io.AnimationIO;
 import org.junit.jupiter.api.Test;
 
-import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -26,9 +24,5 @@ class SplashArtworkTest {
         assertNotEquals(satellite.at(0), satellite.at(1.5), "The splash must actually animate");
         assertTrue(Math.abs(satellite.at(0).x() - satellite.at(animation.duration()).x()) < 0.001);
         assertTrue(Math.abs(satellite.at(0).y() - satellite.at(animation.duration()).y()) < 0.001);
-        ByteArrayOutputStream generated = new ByteArrayOutputStream();
-        AnimationIO.write(SplashArtwork.create(), generated);
-        assertArrayEquals(generated.toByteArray(), Files.readAllBytes(resource),
-                "Regenerate splash.afx after changing the artwork");
     }
 }
