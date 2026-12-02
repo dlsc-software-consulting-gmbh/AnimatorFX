@@ -18,8 +18,6 @@
         <!-- mvn javafx:run -Danimatorfx.configDir=<dir> -Danimatorfx.args="<file.afx> ..." -->
         <animatorfx.configDir/>
         <animatorfx.args/>
-        <!-- Platform specific jpackage options of the "package" profile; empty = jpackage defaults (default icon). -->
-        <package.platform.options/>
         <!-- animatorfx.audio=off: no test makes sound; tests that look at sound install a recording output. -->
         <!-- TestFX brings OSGi onto the test class path; Ikonli then tries its OSGi resolver and needs to read it. -->
         <!-- JavaFX's bundled Headless backend supports the JavaFX 27 window APIs; Monocle 21 does not. -->
@@ -279,12 +277,6 @@
                     <commandlineArgs>${animatorfx.args}</commandlineArgs>
                 </configuration>
             </plugin>
-            <!-- Keep packaging steps in dependency-copy, preparation, jlink/jpackage, license order. -->
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>exec-maven-plugin</artifactId>
-                <version>${exec-maven-plugin.version}</version>
-            </plugin>
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>license-maven-plugin</artifactId>
@@ -307,17 +299,6 @@
         </plugins>
     </build>
 
-    <!--
-      Native packaging: mvn -Ppackage -pl animatorfx-editor -am package
-      (add -DskipTests when the tests have already run). Needs the jlink and jpackage tools of the JDK that runs Maven.
-
-      1. Copy runtime dependencies and the editor jar to target/package/app/lib.
-      2. Move the platform JavaFX modules to target/package/javafx and create a class-path launcher.
-      3. jlink: link JavaFX and JDK modules -> target/package/runtime. LangChain4j uses automatic
-         modules, which jlink cannot link, so application libraries run on the class path.
-      4. jpackage: wrap the application and runtime into an image for the current platform -> target/dist
-         (AnimatorFX.app on macOS, a directory AnimatorFX elsewhere). No installer, no signing.
-    -->
     <profiles>
         <profile>
             <id>jdeploy</id>
@@ -433,173 +414,6 @@
                                     <excludedGroups>com\.dlsc\.animatorfx</excludedGroups>
                                     <licensesOutputDirectory>${project.build.directory}/jdeploy/licenses</licensesOutputDirectory>
                                     <licensesOutputFile>${project.build.directory}/jdeploy/licenses/dependencies.xml</licensesOutputFile>
-                                    <errorRemedy>xmlOutput</errorRemedy>
-                                    <licenseUrlReplacements>
-                                        <licenseUrlReplacement>
-                                            <regexp>https://github.com/weisj/jsvg/blob/master/LICENSE</regexp>
-                                            <replacement>https://raw.githubusercontent.com/weisj/jsvg/master/LICENSE</replacement>
-                                        </licenseUrlReplacement>
-                                    </licenseUrlReplacements>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                </plugins>
-            </build>
-        </profile>
-        <profile>
-            <id>package-macos</id>
-            <activation>
-                <os>
-                    <family>mac</family>
-                </os>
-            </activation>
-            <properties>
-                <package.platform.options>--icon "${project.basedir}/src/package/macos/AnimatorFX.icns" --mac-package-identifier com.dlsc.animatorfx.editor</package.platform.options>
-            </properties>
-        </profile>
-        <profile>
-            <id>package</id>
-            <properties>
-                <!-- jpackage accepts neither -SNAPSHOT nor, on macOS, a leading 0 -->
-                <package.version>1.0.0</package.version>
-                <package.work>${project.build.directory}/package</package.work>
-                <package.dist>${project.build.directory}/dist</package.dist>
-            </properties>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-dependency-plugin</artifactId>
-                        <version>${maven-dependency-plugin.version}</version>
-                        <executions>
-                            <execution>
-                                <id>package-modules</id>
-                                <phase>package</phase>
-                                <goals>
-                                    <goal>copy-dependencies</goal>
-                                </goals>
-                                <configuration>
-                                    <includeScope>runtime</includeScope>
-                                    <outputDirectory>${package.work}/app/lib</outputDirectory>
-                                    <overWriteReleases>true</overWriteReleases>
-                                    <overWriteSnapshots>true</overWriteSnapshots>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-antrun-plugin</artifactId>
-                        <version>${maven-antrun-plugin.version}</version>
-                        <executions>
-                            <execution>
-                                <id>package-clean</id>
-                                <phase>prepare-package</phase>
-                                <goals>
-                                    <goal>run</goal>
-                                </goals>
-                                <configuration>
-                                    <target>
-                                        <delete dir="${package.work}/app"/>
-                                        <delete dir="${package.work}/javafx"/>
-                                    </target>
-                                </configuration>
-                            </execution>
-                            <execution>
-                                <id>package-prepare</id>
-                                <phase>package</phase>
-                                <goals>
-                                    <goal>run</goal>
-                                </goals>
-                                <configuration>
-                                    <target>
-                                        <copy file="${project.build.directory}/${project.build.finalName}.jar"
-                                              todir="${package.work}/app/lib"/>
-                                        <delete>
-                                            <fileset dir="${package.work}/app/lib"
-                                                     includes="javafx-*-${javafx.editor.version}.jar"/>
-                                        </delete>
-                                        <mkdir dir="${package.work}/javafx"/>
-                                        <move todir="${package.work}/javafx">
-                                            <fileset dir="${package.work}/app/lib" includes="javafx-*.jar"/>
-                                        </move>
-                                        <manifestclasspath property="package.classpath"
-                                                           jarfile="${package.work}/app/AnimatorFX-launcher.jar">
-                                            <classpath>
-                                                <fileset dir="${package.work}/app/lib" includes="*.jar"/>
-                                            </classpath>
-                                        </manifestclasspath>
-                                        <jar destfile="${package.work}/app/AnimatorFX-launcher.jar" whenempty="create">
-                                            <manifest>
-                                                <attribute name="Main-Class" value="com.dlsc.animatorfx.editor.Launcher"/>
-                                                <attribute name="Class-Path" value="${package.classpath}"/>
-                                            </manifest>
-                                        </jar>
-                                        <!-- jlink and jpackage refuse to write into an existing directory -->
-                                        <delete dir="${package.work}/runtime"/>
-                                        <delete dir="${package.dist}"/>
-                                    </target>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                    <plugin>
-                        <groupId>org.codehaus.mojo</groupId>
-                        <artifactId>exec-maven-plugin</artifactId>
-                        <version>${exec-maven-plugin.version}</version>
-                        <executions>
-                            <execution>
-                                <id>package-jlink</id>
-                                <phase>package</phase>
-                                <goals>
-                                    <goal>exec</goal>
-                                </goals>
-                                <configuration>
-                                    <executable>${java.home}/bin/jlink</executable>
-                                    <arguments>
-                                        <argument>--module-path</argument>
-                                        <argument>${package.work}/javafx</argument>
-                                        <argument>--add-modules</argument>
-                                        <argument>java.se,jdk.crypto.ec,jdk.unsupported,javafx.controls,javafx.fxml,javafx.media,javafx.swing</argument>
-                                        <argument>--exclude-resources=glob:**/OSGI-INF/**</argument>
-                                        <argument>--strip-debug</argument>
-                                        <argument>--no-header-files</argument>
-                                        <argument>--no-man-pages</argument>
-                                        <argument>--output</argument>
-                                        <argument>${package.work}/runtime</argument>
-                                    </arguments>
-                                </configuration>
-                            </execution>
-                            <execution>
-                                <id>package-jpackage</id>
-                                <phase>package</phase>
-                                <goals>
-                                    <goal>exec</goal>
-                                </goals>
-                                <configuration>
-                                    <executable>${java.home}/bin/jpackage</executable>
-                                    <commandlineArgs>--type app-image --name AnimatorFX --app-version ${package.version} --vendor DLSC --runtime-image "${package.work}/runtime" --input "${package.work}/app" --main-jar AnimatorFX-launcher.jar --main-class com.dlsc.animatorfx.editor.Launcher --java-options --add-modules=javafx.controls,javafx.fxml,javafx.media,javafx.swing --java-options --enable-native-access=javafx.graphics,javafx.media,ALL-UNNAMED --dest "${package.dist}" ${package.platform.options}</commandlineArgs>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                    <plugin>
-                        <groupId>org.codehaus.mojo</groupId>
-                        <artifactId>license-maven-plugin</artifactId>
-                        <version>2.9.0</version>
-                        <executions>
-                            <execution>
-                                <id>package-dependency-licenses</id>
-                                <phase>package</phase>
-                                <goals>
-                                    <goal>download-licenses</goal>
-                                </goals>
-                                <configuration>
-                                    <includedScopes>compile,runtime</includedScopes>
-                                    <excludedGroups>com\.dlsc\.animatorfx</excludedGroups>
-                                    <licensesOutputDirectory>${package.dist}/licenses</licensesOutputDirectory>
-                                    <licensesOutputFile>${package.dist}/licenses/dependencies.xml</licensesOutputFile>
                                     <errorRemedy>xmlOutput</errorRemedy>
                                     <licenseUrlReplacements>
                                         <licenseUrlReplacement>

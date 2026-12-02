@@ -106,12 +106,12 @@ Behaviour: spec §4.1 and §4.3. `MediaAudioOutput` extracts asset bytes lazily 
 
 ### Task 4: Lottie audio, samples, packaging, docs
 
-**Files:** `animatorfx-import/.../importer/Lottie*.java` + fixtures/tests; sample generator and `samples/animations/*.afx`; sample app UI; `animatorfx-editor/pom.xml` packaging profile if `javafx.media` needs adding to the runtime image; `README.md`; both spec files.
+**Files:** `animatorfx-import/.../importer/Lottie*.java` + fixtures/tests; sample generator and `samples/animations/*.afx`; sample app UI; `package.json` jDeploy JavaFX configuration (including media); `README.md`; both spec files.
 
 - [ ] **Step 1:** Lottie: failing tests with a fixture containing an audio layer (`ty` 6) whose asset embeds a small base64 WAV (→ audio asset + `AudioLayer` with in/out from `ip`/`op`) and one whose asset is an external path (→ skipped with one warning); the unsupported-features fixture no longer warns about audio in general. Implement; the result passes `DocumentCheck` and the layer/depth limits.
 - [ ] **Step 2:** Samples: the generator synthesises a chime and a tick as WAV; `success.afx` gets a cue at the `success` marker and a short audio layer; tests assert both and that every sample still loads and renders. Regenerate the committed samples with the documented command.
 - [ ] **Step 3:** Sample app: mute toggle and volume slider bound to the view; smoke test.
-- [ ] **Step 4:** Packaging: `mvn -Ppackage -pl animatorfx-editor -am package -DskipTests` succeeds with `javafx.media` in the image; start the packaged app once with a temporary config dir, confirm a clean log for ~10 s, terminate by PID.
+- [ ] **Step 4:** Packaging: `./mvnw -Pjdeploy -pl animatorfx-editor -am package -DskipTests` succeeds after tests pass; jDeploy supplies platform-specific JavaFX, including `javafx.media`.
 - [ ] **Step 5:** Docs: README (features, embedding guide incl. `muted`/`volume` and the `javafx.media` requirement, format section, limitations incl. approximate MP3/AAC waveforms and silent reverse playback); main spec §3 module table, §4 and §10 updated; a README test for any new snippet.
 - [ ] **Step 6:** Full reactor build green. Commit(s) `feat(import): Lottie audio layers`, `feat(samples): sound in the samples and the sample app`, `docs: audio support`.
 

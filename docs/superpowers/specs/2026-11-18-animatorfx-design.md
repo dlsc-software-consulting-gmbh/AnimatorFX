@@ -403,8 +403,8 @@ Behaviour:
 
 ### 7.5 Packaging
 
-The editor runs through `mvn javafx:run` during development and is packaged
-with `jlink` and `jpackage` into a native application image per platform.
+The editor runs through `mvn javafx:run` during development. The `jdeploy`
+Maven profile builds its portable payload; jDeploy handles application distribution and updates.
 
 ## 8. Testing
 
@@ -442,7 +442,7 @@ working, tested state.
 5. **Advanced features** — path morphing, masks, effects, trim path, motion
    path, across model, player and editor.
 6. **Importers** — SVG, Lottie, FXML.
-7. **Packaging** — jlink and jpackage, sample application embedding
+7. **Packaging** — jDeploy distribution, sample application embedding
    `AnimationView`, README.
 
 ## 10. Out of scope
