@@ -129,7 +129,7 @@ payload after its tests have passed.
 
 jDeploy reads `icon.png` from the repository root for installer and application branding.
 Run `sh animatorfx-editor/src/package/make-icons.sh` on macOS after replacing the master to
-refresh the native icon and About-dialog image. The executable JAR uses the plain
+refresh the About-dialog image. The executable JAR uses the plain
 `com.dlsc.animatorfx.editor.Launcher` entry point, not the JavaFX `Application` subclass,
 so JavaFX can be supplied on the classpath.
 

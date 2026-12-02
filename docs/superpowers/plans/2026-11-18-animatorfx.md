@@ -450,11 +450,11 @@ Supported and unsupported features: spec §6. Lottie specifics: time = frame / `
 
 ### Task 11: Samples, packaging, README
 
-**Files:** `samples/animatorfx-sample-app/` (module depending on `animatorfx-player` only, proving the runtime works without the tooling: one window showing an `AnimationView` with an embedded slot and an in-place bound button), `samples/animations/*.afx` (at least: a loader spinner using trim path, a success check with path morph and markers, a card with a slot), `animatorfx-editor` `jlink`/`jpackage` profile `-Ppackage`, `README.md`.
+**Files:** `samples/animatorfx-sample-app/` (module depending on `animatorfx-player` only, proving the runtime works without the tooling: one window showing an `AnimationView` with an embedded slot and an in-place bound button), `samples/animations/*.afx` (at least: a loader spinner using trim path, a success check with path morph and markers, a card with a slot), `animatorfx-editor` portable payload profile `-Pjdeploy`, `README.md`.
 
 - [ ] **Step 1:** Generate the sample `.afx` files with a small test-scope generator using the model API so they stay valid; add a test that every sample loads and renders a frame.
 - [ ] **Step 2:** Sample app + test that its module graph contains no editor, AtlantaFX or Ikonli module.
-- [ ] **Step 3:** `mvn -Ppackage -pl animatorfx-editor -am package` produces an app image under `animatorfx-editor/target/dist`; launch it once.
+- [ ] **Step 3:** `./mvnw -Pjdeploy -pl animatorfx-editor -am package` produces the portable editor payload under `animatorfx-editor/target/jdeploy`; jDeploy handles distribution and updates.
 - [ ] **Step 4:** README: what it is, module table, embedding snippet, slot binding, running the editor, file format summary, limitations. Commit `feat: samples, packaging and README`.
 
 ---
