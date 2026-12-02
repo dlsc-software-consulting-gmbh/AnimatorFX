@@ -881,13 +881,13 @@ class CanvasViewTest extends CanvasTestBase {
         javafx.scene.shape.Polygon box = (javafx.scene.shape.Polygon) lookup(".overlay-selection");
         javafx.scene.shape.Rectangle handle = (javafx.scene.shape.Rectangle) fx(() ->
                 canvas.getOverlay().lookupAll(".overlay-handle").iterator().next());
-        double handleSize = handle.getWidth();
+        double handleSize = fx(handle::getWidth);
 
         run(() -> canvas.zoomTo(2, new Vec2(0, 0)));
         layout();
 
-        assertEquals(400, box.getBoundsInLocal().getWidth(), 2);
-        assertEquals(handleSize, handle.getWidth());
+        assertEquals(400, fx(() -> box.getBoundsInLocal().getWidth()), 2);
+        assertEquals(handleSize, fx(handle::getWidth));
     }
 
     @Test
