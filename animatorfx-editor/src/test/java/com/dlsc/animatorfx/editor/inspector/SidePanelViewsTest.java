@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.dlsc.animatorfx.editor.canvas.tools.NewLayers;
 import com.dlsc.animatorfx.editor.audio.TestSounds;
+import com.dlsc.animatorfx.editor.audio.WaveformCache;
 import com.dlsc.animatorfx.editor.inspector.fields.ColorField;
 import com.dlsc.animatorfx.editor.inspector.fields.NumberField;
 import com.dlsc.animatorfx.editor.inspector.fields.TextValueField;
@@ -102,6 +103,38 @@ class SidePanelViewsTest extends EditorUiTest {
     }
 
     // ------------------------------------------------------------------ assets
+
+    @Test
+    void waveformProgressPreservesAssetRowsAndTheirHoverState() throws Exception {
+        showTab(SidePanel.ASSETS);
+        Path file = png("image.png", 40, 20);
+        run(() -> {
+            assets.addFiles(List.of(file));
+            doc.addAsset(new Asset("snd", Asset.Kind.AUDIO, "assets/snd.wav", "chime.wav"),
+                    TestSounds.chimes(0.5));
+        });
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS,
+                () -> fx(() -> assets.lookup(".asset-waveform") != null));
+        layout();
+        List<Node> rows = assetRows();
+        Node row = rows.getFirst();
+        Node preview = fx(() -> row.lookup(".asset-preview"));
+        Robot robot = fx(Robot::new);
+        Bounds screen = fx(() -> row.localToScreen(row.getBoundsInLocal()));
+        run(() -> robot.mouseMove(screen.getMinX() + 2, screen.getCenterY()));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(fx(row::isHover));
+
+        int revision = fx(() -> WaveformCache.shared().getRevision());
+        byte[] otherSound = TestSounds.chimes(0.25);
+        run(() -> WaveformCache.shared().waveform(otherSound, "wav"));
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS,
+                () -> fx(() -> WaveformCache.shared().getRevision() > revision));
+
+        assertEquals(rows, assetRows(), "Background waveform updates must not replace asset rows");
+        assertEquals(preview, fx(() -> row.lookup(".asset-preview")));
+        assertTrue(fx(row::isHover), "The hovered row must stay attached and highlighted");
+    }
 
     @Test
     void imagePreviewOpensInAnOwnedResizableWindow() throws IOException {

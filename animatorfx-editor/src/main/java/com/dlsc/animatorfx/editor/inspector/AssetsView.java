@@ -86,6 +86,8 @@ public final class AssetsView extends VBox {
     private final Map<String, Image> images = new HashMap<>();
     private final Map<String, Font> fonts = new HashMap<>();
     private final Map<String, Label> details = new HashMap<>();
+    private final Map<String, StackPane> audioThumbnails = new HashMap<>();
+    private final Map<String, Waveform> waveforms = new HashMap<>();
     private final Map<String, FontIcon> previewIcons = new HashMap<>();
     private record PreviewOwner(AssetsView view, String assetId) { }
     private final ChangeListener<Object> previewChanged = (obs, old, owner) -> updatePreviewIcons(owner);
@@ -98,7 +100,6 @@ public final class AssetsView extends VBox {
     private final InvalidationListener soundArrived = obs -> {
         if (listed != null && listed.stream().anyMatch(asset -> asset.kind() == Asset.Kind.AUDIO
                 || asset.kind() == Asset.Kind.VIDEO)) {
-            listed = null;
             update();
         }
     };
@@ -459,6 +460,8 @@ public final class AssetsView extends VBox {
         if (assets != listed) {
             listed = assets;
             details.clear();
+            audioThumbnails.clear();
+            waveforms.clear();
             previewIcons.clear();
             Object playing = SoundPreview.shared().getOwner();
             if (playing instanceof PreviewOwner owner && owner.view() == this
@@ -479,6 +482,10 @@ public final class AssetsView extends VBox {
                 Label detail = details.get(asset.id());
                 if (detail != null) {
                     detail.setText(detail(doc, asset));
+                }
+                StackPane thumbnail = audioThumbnails.get(asset.id());
+                if (thumbnail != null) {
+                    updateWaveform(doc, asset, thumbnail);
                 }
             }
         }
@@ -536,14 +543,7 @@ public final class AssetsView extends VBox {
         } else if (asset.kind() == Asset.Kind.VIDEO) {
             thumbnail.getChildren().add(new FontIcon(Material2MZ.VIDEOCAM));
         } else {
-            Optional<Waveform> waveform = AudioImport.waveform(doc, asset);
-            if (waveform.isPresent()) {
-                thumbnail.getChildren().add(waveformShape(waveform.get()));
-            } else {
-                FontIcon speaker = new FontIcon(Material2MZ.VOLUME_UP);
-                speaker.getStyleClass().add("asset-sound-icon");
-                thumbnail.getChildren().add(speaker);
-            }
+            audioThumbnails.put(asset.id(), thumbnail);
         }
 
         Label name = new Label(asset.name());
@@ -600,6 +600,21 @@ public final class AssetsView extends VBox {
         remove.setOnAction(e -> remove(asset.id()));
         row.getChildren().add(remove);
         return row;
+    }
+
+    private void updateWaveform(EditorDocument doc, Asset asset, StackPane thumbnail) {
+        Waveform waveform = AudioImport.waveform(doc, asset).orElse(null);
+        if (waveforms.get(asset.id()) == waveform && !thumbnail.getChildren().isEmpty()) {
+            return;
+        }
+        waveforms.put(asset.id(), waveform);
+        if (waveform != null) {
+            thumbnail.getChildren().setAll(waveformShape(waveform));
+        } else {
+            FontIcon speaker = new FontIcon(Material2MZ.VOLUME_UP);
+            speaker.getStyleClass().add("asset-sound-icon");
+            thumbnail.getChildren().setAll(speaker);
+        }
     }
 
     /** The whole sound as a small mirrored outline, in the colour of the stylesheet. */

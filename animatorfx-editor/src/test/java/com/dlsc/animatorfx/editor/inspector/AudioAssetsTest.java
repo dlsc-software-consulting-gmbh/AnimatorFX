@@ -126,6 +126,25 @@ class AudioAssetsTest extends EditorUiTest {
     }
 
     @Test
+    void arrivingWaveformUpdatesTheExistingAudioRow() throws Exception {
+        Node original = fx(() -> {
+            doc.addAsset(new Asset("new", Asset.Kind.AUDIO, "assets/new.wav", "new.wav"), TestSounds.chimes(0.25));
+            return assets.lookupAll(".asset-row").stream()
+                    .filter(node -> "new".equals(node.getUserData())).findFirst().orElseThrow();
+        });
+        Node preview = fx(() -> original.lookup(".asset-preview"));
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS,
+                () -> fx(() -> assets.lookupAll(".asset-row").stream()
+                        .filter(node -> "new".equals(node.getUserData()))
+                        .anyMatch(node -> node.lookup(".asset-waveform") != null)));
+
+        assertNotNull(fx(() -> original.lookup(".asset-waveform")),
+                "The waveform must appear without replacing its row");
+        assertEquals(preview, fx(() -> original.lookup(".asset-preview")));
+        assertNull(fx(() -> original.lookup(".asset-sound-icon")));
+    }
+
+    @Test
     void anAudioAssetShowsItsKindSizeLengthAndWaveform() throws Exception {
         WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> fx(() -> row().lookup(".asset-waveform") != null));
         layout();
