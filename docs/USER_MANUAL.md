@@ -29,6 +29,10 @@ See the [README](../README.md#quick-start) for Maven wrapper, packaging, and sam
 
 ### Find your way around
 
+On a fresh installation, a short introduction highlights the main editor controls. Use **Next**
+and **Back** to explore, or **Skip** to dismiss it. You can restart it at any time with
+**Help → Introduction…**.
+
 ![Light-theme workspace showing the canvas, Document tab, and timeline](images/editor-light.png)
 
 *Figure 1. The workspace with the Document tab open.*
@@ -81,6 +85,11 @@ Draw rectangles, ellipses, lines, polygons, and stars with the shape tools. Use 
 In the timeline, drag rows to reorder layers or move them into groups. Lock a layer to prevent accidental editing; hide it to exclude it from the preview. Drag the middle of a layer bar to move its active interval, or drag an edge to change when the layer appears or disappears. Expand a row to edit its property keyframes.
 
 With the Select tool active, right-click the canvas for Cut, Copy, Paste, Duplicate, Group, Ungroup, and layer ordering. Right-clicking an unselected layer selects it; right-clicking a selected layer keeps the current selection. You can also paste onto empty canvas. Duplicated visual layers are offset slightly so the copies are visible.
+
+To add reusable images, fonts, sounds or videos without placing a layer, use **Assets → Add…**
+or drop files onto the **Assets** tab label or its view. Each added asset can be undone.
+Use the view button beside an image to open a resizable preview, or the play button beside a
+sound to listen to it; click it again to stop. Only one sound preview plays at a time.
 
 ### Pick colors from the desktop
 
@@ -181,7 +190,7 @@ Use an **audio layer** for a clip that must follow timeline time, such as narrat
 
 The waveform is generated in the background. Compressed formats may take longer and show an approximate waveform. If you only want a reusable asset, use **Assets → Add…** instead of importing it as a layer.
 
-You can also drop audio files onto the window. Choose **Beginning** to insert at time zero,
+You can also drop audio files onto the window outside the Assets tab and view. Choose **Beginning** to insert at time zero,
 **Current Time Cursor** to use the playhead position when you dropped the files, or **Cancel**
 to import nothing. One choice applies to all audio files in the drop.
 If the chosen cursor is at the animation's end, the editor asks you to move it earlier or
@@ -208,7 +217,7 @@ Press **Space** to hear the full mix. Scrubbing the ruler previews audio layers,
 ### Add video
 
 Click **Video** in the left toolbar, choose **File > Import > Video...**, or drop an **MP4/M4V**
-file onto the window. The original
+file onto the window outside the Assets tab and view. The original
 clip is embedded in the project (maximum **50 MiB**), placed at the playhead and selected.
 H.264/AAC is the primary supported combination; actual decoding depends on JavaFX and the
 platform's codecs. Audio-only files and failed probes add nothing.

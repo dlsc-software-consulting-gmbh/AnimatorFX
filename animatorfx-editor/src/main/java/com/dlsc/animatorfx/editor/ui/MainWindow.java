@@ -90,6 +90,7 @@ public final class MainWindow {
     private final Workspace workspace = new Workspace();
     private final NoticeBar noticeBar = new NoticeBar();
     private final DialogLayer dialogLayer = new DialogLayer();
+    private final IntroductionOverlay introduction;
     private final Dialogs dialogs;
     private final FileActions fileActions;
     private final ImportActions importActions;
@@ -128,6 +129,7 @@ public final class MainWindow {
     private final Function<String, String> readAiKey;
     private long aiConsoleRevision;
     private boolean closed;
+    private boolean introductionPending;
 
     private double sideDivider = Layout.DEFAULT.sideDivider();
     private double timelineDivider = Layout.DEFAULT.timelineDivider();
@@ -214,6 +216,27 @@ public final class MainWindow {
         HeaderBar.systemButtonHeightProperty(stage).bind(header.heightProperty());
         toolBar = new ToolBarView();
         toolBar.setOnStateMachines(this::showStateMachines);
+        introductionPending = sessionStore.introductionPending();
+        introduction = new IntroductionOverlay(List.of(
+                new IntroductionOverlay.Step("Tools", "Select and draw shapes, add text, images and other content.",
+                        () -> toolRail),
+                new IntroductionOverlay.Step("Canvas", "Arrange and edit your animation on the canvas.",
+                        () -> canvasSlot),
+                new IntroductionOverlay.Step("Inspector", "Edit the selected layer and animate its properties. "
+                        + "If the panel is hidden, show it from the View menu.", () -> sideSlot),
+                new IntroductionOverlay.Step("Timeline and layers", "Arrange layers, scrub the playhead and edit "
+                        + "keyframes. If hidden, show the timeline from the View menu.", () -> timelineSlot),
+                new IntroductionOverlay.Step("Playback", "Play, pause and preview the animation; adjust looping and sound.",
+                        () -> toolBar.lookup("#transport-play")),
+                new IntroductionOverlay.Step("State machines", "Open State Models to create interactive animation states and transitions.",
+                        () -> toolBar.lookup("#open-state-machines")),
+                new IntroductionOverlay.Step("AI Console", "Use the AI Console in the side panel to chat and review activity. "
+                        + "Configure an AI provider under File → AI Preferences to make it available.",
+                        () -> {
+                            Node tab = sidePanel.lookup("#ai-console");
+                            return tab == null ? sideSlot : tab;
+                        })
+        ), sessionStore::dismissIntroduction, dialogLayer::isShowing);
 
         canvasSlot.setMinSize(0, 0);
         timelineSlot.setMinHeight(80);
@@ -246,7 +269,7 @@ public final class MainWindow {
         content.setBottom(statusBar);
         // the dialog layer covers everything, an in-window menu bar included
         notifications.pane().setContent(content);
-        StackPane root = new StackPane(notifications.pane(), dialogLayer.getPane());
+        StackPane root = new StackPane(notifications.pane(), introduction, dialogLayer.getPane());
         // no scene size: the stage is sized by the session before it shows
         scene = new Scene(root);
         theme.install(scene);
@@ -287,7 +310,21 @@ public final class MainWindow {
             SplitPane.setResizableWithParent(sideSlot, false);
             SplitPane.setResizableWithParent(timelineSlot, false);
             dividersPlaced = true;
+            if (introductionPending && !closed && !dialogLayer.isShowing()) {
+                showIntroduction();
+            }
         }));
+        if (introductionPending) {
+            dialogLayer.getPane().showingDialogProperty().addListener((obs, wasShowing, showing) -> {
+                if (!showing && introductionPending && stage.isShowing() && !closed) {
+                    Platform.runLater(() -> {
+                        if (introductionPending && !closed && stage.isShowing() && !dialogLayer.isShowing()) {
+                            showIntroduction();
+                        }
+                    });
+                }
+            });
+        }
 
         session = new SessionController(this, sessionStore, recoveryStore);
         session.restore();
@@ -496,11 +533,18 @@ public final class MainWindow {
     }
 
     /**
-     * Whether a dialog is showing inside the window. Meanwhile the keyboard belongs to the
-     * dialog, and neither shortcuts nor menu items act on the document.
+     * Whether a dialog or introduction is showing inside the window. Meanwhile the keyboard
+     * belongs to it, and neither shortcuts nor menu items act on the document.
      */
     public boolean isDialogShowing() {
-        return dialogLayer.isShowing();
+        return dialogLayer.isShowing() || introduction.isVisible();
+    }
+
+    void showIntroduction() {
+        if (!closed && !dialogLayer.isShowing()) {
+            introductionPending = false;
+            introduction.start();
+        }
     }
 
     public SessionController getSession() {

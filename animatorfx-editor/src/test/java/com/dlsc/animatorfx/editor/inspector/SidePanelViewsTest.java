@@ -4,10 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.dlsc.animatorfx.editor.canvas.tools.NewLayers;
+import com.dlsc.animatorfx.editor.audio.TestSounds;
+import com.dlsc.animatorfx.editor.audio.WaveformCache;
 import com.dlsc.animatorfx.editor.inspector.fields.ColorField;
 import com.dlsc.animatorfx.editor.inspector.fields.NumberField;
 import com.dlsc.animatorfx.editor.inspector.fields.TextValueField;
@@ -25,17 +28,34 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import javafx.event.ActionEvent;
 import javafx.event.Event;
+import javafx.geometry.Bounds;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.image.WritableImage;
+import javafx.scene.image.ImageView;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.DragEvent;
+import javafx.scene.input.Dragboard;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.PickResult;
+import javafx.scene.input.TransferMode;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
+import javafx.scene.robot.Robot;
+import javafx.stage.Stage;
+import javafx.stage.Window;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.testfx.util.WaitForAsyncUtils;
 
 /** The Assets and Document tabs. */
 class SidePanelViewsTest extends EditorUiTest {
@@ -83,6 +103,192 @@ class SidePanelViewsTest extends EditorUiTest {
     }
 
     // ------------------------------------------------------------------ assets
+
+    @Test
+    void waveformProgressPreservesAssetRowsAndTheirHoverState() throws Exception {
+        showTab(SidePanel.ASSETS);
+        Path file = png("image.png", 40, 20);
+        run(() -> {
+            assets.addFiles(List.of(file));
+            doc.addAsset(new Asset("snd", Asset.Kind.AUDIO, "assets/snd.wav", "chime.wav"),
+                    TestSounds.chimes(0.5));
+        });
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS,
+                () -> fx(() -> assets.lookup(".asset-waveform") != null));
+        layout();
+        List<Node> rows = assetRows();
+        Node row = rows.getFirst();
+        Node preview = fx(() -> row.lookup(".asset-preview"));
+        Robot robot = fx(Robot::new);
+        Bounds screen = fx(() -> row.localToScreen(row.getBoundsInLocal()));
+        run(() -> robot.mouseMove(screen.getMinX() + 2, screen.getCenterY()));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(fx(row::isHover));
+
+        int revision = fx(() -> WaveformCache.shared().getRevision());
+        byte[] otherSound = TestSounds.chimes(0.25);
+        run(() -> WaveformCache.shared().waveform(otherSound, "wav"));
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS,
+                () -> fx(() -> WaveformCache.shared().getRevision() > revision));
+
+        assertEquals(rows, assetRows(), "Background waveform updates must not replace asset rows");
+        assertEquals(preview, fx(() -> row.lookup(".asset-preview")));
+        assertTrue(fx(row::isHover), "The hovered row must stay attached and highlighted");
+    }
+
+    @Test
+    void imagePreviewOpensInAnOwnedResizableWindow() throws IOException {
+        showTab(SidePanel.ASSETS);
+        Path file = png("preview.png", 40, 20);
+        run(() -> assets.addFiles(List.of(file)));
+        layout();
+
+        Node row = assetRows().getFirst();
+        ButtonBase view = (ButtonBase) row.lookup(".asset-preview");
+        assertNotNull(view);
+        run(view::fire);
+        Stage preview = fx(() -> Window.getWindows().stream()
+                .filter(Stage.class::isInstance).map(Stage.class::cast)
+                .filter(stage -> stage.getOwner() == window.getStage() && stage.isShowing())
+                .findFirst().orElseThrow());
+        try {
+            assertTrue(fx(preview::isResizable));
+            ImageView image = fx(() -> (ImageView) preview.getScene().lookup(".asset-preview-image"));
+            assertNotNull(image);
+            assertEquals(40, image.getImage().getWidth());
+            assertEquals(20, image.getImage().getHeight());
+            assertTrue(image.isPreserveRatio());
+        } finally {
+            run(preview::close);
+        }
+    }
+
+    @Test
+    void droppingOnTheAssetsTabAddsAnAssetAndSelectsTheTab() throws IOException {
+        Path file = png("dropped.png", 40, 20);
+        assertEquals(SidePanel.INSPECTOR, fx(() -> window.getSidePanel().getActiveTab()));
+
+        Node header = lookup("#assets");
+        Node label = fx(() -> header.lookup(".tab-label"));
+        assertNotNull(label);
+        dropFiles(label, List.of(file), true);
+
+        assertEquals(SidePanel.ASSETS, fx(() -> window.getSidePanel().getActiveTab()));
+        assertEquals(List.of("dropped.png"), doc.getAnimation().assets().stream().map(Asset::name).toList());
+        assertTrue(doc.getAnimation().layers().isEmpty());
+        run(doc::undo);
+        assertTrue(doc.getAnimation().assets().isEmpty());
+    }
+
+    @Test
+    void droppingOnTheAssetsViewUsesTheExistingValidation() throws IOException {
+        showTab(SidePanel.ASSETS);
+        Path image = png("valid.png", 4, 4);
+        Path invalid = dir.resolve("notes.txt");
+        Files.writeString(invalid, "not an asset");
+
+        dropFiles(fx(() -> assets.lookup("#" + AssetsView.ADD_ID)), List.of(image, invalid), true);
+
+        assertEquals(List.of("valid.png"), doc.getAnimation().assets().stream().map(Asset::name).toList());
+        assertTrue(fx(assets::getMessage).contains("notes.txt"));
+        assertTrue(doc.getAnimation().layers().isEmpty());
+    }
+
+    @Test
+    void droppingAudioOnTheAssetsViewDoesNotCreateALayer() throws Exception {
+        showTab(SidePanel.ASSETS);
+        Path sound = dir.resolve("tone.wav");
+        Files.write(sound, TestSounds.tone(0.5, 0.2));
+
+        dropFiles(fx(() -> assets.lookup("#" + AssetsView.ADD_ID)), List.of(sound), true);
+
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> fx(() -> !doc.getAnimation().assets().isEmpty()));
+        assertEquals(Asset.Kind.AUDIO, fx(() -> doc.getAnimation().assets().getFirst().kind()));
+        assertTrue(doc.getAnimation().layers().isEmpty());
+        run(doc::undo);
+        assertTrue(doc.getAnimation().assets().isEmpty());
+    }
+
+    @Test
+    void droppingAFileSystemRootReportsAnUnsupportedAsset() {
+        showTab(SidePanel.ASSETS);
+
+        dropFiles(fx(() -> assets.lookup("#" + AssetsView.ADD_ID)), List.of(dir.getRoot()), true);
+
+        assertTrue(fx(assets::getMessage).contains(dir.getRoot().toString()));
+        assertTrue(doc.getAnimation().assets().isEmpty());
+    }
+
+    @Test
+    void droppingOnAnotherTabKeepsTheWindowImportBehavior() throws IOException {
+        Path file = dir.resolve("other-tab.svg");
+        Files.writeString(file, "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'>"
+                + "<rect width='40' height='20'/></svg>");
+
+        dropFiles(lookup("#inspector"), List.of(file), true);
+
+        assertEquals(SidePanel.INSPECTOR, fx(() -> window.getSidePanel().getActiveTab()));
+        assertTrue(doc.getAnimation().assets().isEmpty());
+        assertNotSame(doc, fx(() -> window.getWorkspace().getActiveDocument()));
+    }
+
+    @Test
+    void droppingOnAssetsWithoutADocumentIsRejected() throws IOException {
+        Path file = png("no-document.png", 4, 4);
+        run(() -> window.getWorkspace().remove(doc));
+
+        dropFiles(lookup("#assets"), List.of(file), false);
+
+        assertTrue(doc.getAnimation().assets().isEmpty());
+    }
+
+    private void dropFiles(Node target, List<Path> paths, boolean completed) {
+        AtomicBoolean pressed = new AtomicBoolean();
+        AtomicReference<Dragboard> dragboard = new AtomicReference<>();
+        Node source = fx(() -> {
+            Label label = new Label("Drag files");
+            label.setStyle("-fx-background-color: white; -fx-padding: 12;");
+            label.setMaxSize(javafx.scene.layout.Region.USE_PREF_SIZE, javafx.scene.layout.Region.USE_PREF_SIZE);
+            label.setOnMousePressed(event -> pressed.set(true));
+            label.setOnMouseDragged(event -> event.setDragDetect(true));
+            label.setOnDragDetected(event -> {
+                // Headless Glass cannot start native DnD, so populate the board after detection.
+                dragboard.set(label.startDragAndDrop(TransferMode.COPY));
+                event.consume();
+            });
+            StackPane root = (StackPane) window.getScene().getRoot();
+            root.getChildren().add(label);
+            StackPane.setAlignment(label, Pos.CENTER_LEFT);
+            root.applyCss();
+            root.layout();
+            return label;
+        });
+        Bounds from = fx(() -> source.localToScreen(source.getBoundsInLocal()));
+        Robot robot = fx(Robot::new);
+        run(() -> {
+            robot.mouseMove(from.getCenterX(), from.getCenterY());
+            robot.mousePress(MouseButton.PRIMARY);
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(pressed.get(), "the test drag source was pressed");
+        run(() -> robot.mouseMove(from.getCenterX() + 15, from.getCenterY() + 15));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertNotNull(dragboard.get(), "the test drag started");
+        run(() -> robot.mouseRelease(MouseButton.PRIMARY));
+        WaitForAsyncUtils.waitForFxEvents();
+        run(() -> {
+            var content = new ClipboardContent();
+            content.putFiles(paths.stream().map(Path::toFile).toList());
+            assertTrue(dragboard.get().setContent(content));
+            var pick = new PickResult(target, 1, 1);
+            var drop = new DragEvent(source, target, DragEvent.DRAG_DROPPED, dragboard.get(), 1, 1, 1, 1,
+                    TransferMode.COPY, source, target, pick);
+            Event.fireEvent(target, drop);
+            assertEquals(completed, drop.isDropCompleted());
+            ((StackPane) window.getScene().getRoot()).getChildren().remove(source);
+        });
+        layout();
+    }
 
     @Test
     void assetsAreAddedListedPlacedAndRemovedWithUndo() throws IOException {

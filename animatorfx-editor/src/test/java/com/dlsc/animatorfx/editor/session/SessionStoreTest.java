@@ -46,6 +46,16 @@ class SessionStoreTest {
     }
 
     @Test
+    void existingInstallationRemainsRecognizedAfterItsSessionIsMovedAside() throws IOException {
+        Files.writeString(dir.resolve("session.json"), "not valid json");
+        SessionStore store = new SessionStore(dir);
+
+        assertFalse(store.introductionPending());
+        store.load();
+        assertFalse(new SessionStore(dir).introductionPending());
+    }
+
+    @Test
     void everyItemSurvivesARoundTrip() {
         SessionState state = full(dir);
 

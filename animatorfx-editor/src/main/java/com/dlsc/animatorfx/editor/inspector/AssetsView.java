@@ -1,6 +1,7 @@
 package com.dlsc.animatorfx.editor.inspector;
 
 import com.dlsc.animatorfx.editor.audio.AudioImport;
+import com.dlsc.animatorfx.editor.audio.SoundPreview;
 import com.dlsc.animatorfx.editor.video.VideoImport;
 import com.dlsc.animatorfx.model.VideoLayer;
 import com.dlsc.animatorfx.editor.canvas.tools.NewLayers;
@@ -33,6 +34,8 @@ import com.dlsc.animatorfx.editor.audio.Waveform;
 import com.dlsc.animatorfx.editor.audio.WaveformCache;
 import javafx.beans.InvalidationListener;
 import javafx.beans.WeakInvalidationListener;
+import javafx.beans.value.ChangeListener;
+import javafx.beans.value.WeakChangeListener;
 import javafx.scene.shape.ClosePath;
 import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
@@ -41,6 +44,7 @@ import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
@@ -54,6 +58,8 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import javafx.stage.FileChooser;
+import javafx.stage.Screen;
+import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.material2.Material2AL;
@@ -76,10 +82,15 @@ public final class AssetsView extends VBox {
     private final ObjectProperty<EditorDocument> document = new SimpleObjectProperty<>(this, "document");
     private final VBox list = new VBox();
     private final Label message = new Label();
-    private final Label empty = new Label("No assets yet. Add images or fonts, or drop image files on the canvas.");
+    private final Label empty = new Label("No assets yet. Add or drop images, fonts, sounds or videos here.");
     private final Map<String, Image> images = new HashMap<>();
     private final Map<String, Font> fonts = new HashMap<>();
     private final Map<String, Label> details = new HashMap<>();
+    private final Map<String, StackPane> audioThumbnails = new HashMap<>();
+    private final Map<String, Waveform> waveforms = new HashMap<>();
+    private final Map<String, FontIcon> previewIcons = new HashMap<>();
+    private record PreviewOwner(AssetsView view, String assetId) { }
+    private final ChangeListener<Object> previewChanged = (obs, old, owner) -> updatePreviewIcons(owner);
     private List<Asset> listed;
     /** The problems of the files of the last Add; sounds report theirs a moment later. */
     private List<String> currentProblems = new ArrayList<>();
@@ -89,7 +100,6 @@ public final class AssetsView extends VBox {
     private final InvalidationListener soundArrived = obs -> {
         if (listed != null && listed.stream().anyMatch(asset -> asset.kind() == Asset.Kind.AUDIO
                 || asset.kind() == Asset.Kind.VIDEO)) {
-            listed = null;
             update();
         }
     };
@@ -131,7 +141,9 @@ public final class AssetsView extends VBox {
         // the length and the waveform of a sound arrive after its row was made
         WaveformCache.shared().revisionProperty().addListener(new WeakInvalidationListener(soundArrived));
         VideoImport.revisionProperty().addListener(new WeakInvalidationListener(soundArrived));
+        SoundPreview.shared().ownerProperty().addListener(new WeakChangeListener<>(previewChanged));
         document.addListener((obs, oldDoc, newDoc) -> {
+            stopOwnPreview();
             if (oldDoc != null) {
                 oldDoc.animationProperty().removeListener(update);
             }
@@ -184,6 +196,67 @@ public final class AssetsView extends VBox {
         node.setManaged(visible);
     }
 
+    private void stopOwnPreview() {
+        if (SoundPreview.shared().getOwner() instanceof PreviewOwner owner && owner.view() == this) {
+            SoundPreview.shared().stop();
+        }
+    }
+
+    private void updatePreviewIcons(Object playing) {
+        previewIcons.forEach((id, icon) -> icon.setIconCode(
+                playing instanceof PreviewOwner owner && owner.view() == this && owner.assetId().equals(id)
+                        ? Material2MZ.STOP : Material2MZ.PLAY_ARROW));
+    }
+
+    private void previewAudio(EditorDocument doc, Asset asset) {
+        SoundPreview player = SoundPreview.shared();
+        if (player.getOwner() instanceof PreviewOwner owner
+                && owner.view() == this && owner.assetId().equals(asset.id())) {
+            player.stop();
+            return;
+        }
+        setMessage(null);
+        if (doc.getFileContent().assets().get(asset.id()) == null) {
+            setMessage("Could not play " + asset.name() + ": the asset is missing.");
+            return;
+        }
+        PreviewOwner owner = new PreviewOwner(this, asset.id());
+        double duration = AudioImport.info(doc, asset).map(info -> info.duration()).orElse(Double.NaN);
+        player.play(owner, doc.getFileContent(), asset.id(), 0, 1, 0, duration);
+        if (player.getOwner() != owner) {
+            setMessage("Could not play " + asset.name() + ".");
+        }
+    }
+
+    private void previewImage(EditorDocument doc, Asset asset) {
+        Image image = image(doc, asset.id());
+        if (image == null || image.isError()) {
+            setMessage("Could not view " + asset.name() + ": the image is unavailable.");
+            return;
+        }
+        setMessage(null);
+        ImageView view = new ImageView(image);
+        view.getStyleClass().add("asset-preview-image");
+        view.setPreserveRatio(true);
+        StackPane root = new StackPane(view);
+        root.setStyle("-fx-background-color: #242424;");
+        view.fitWidthProperty().bind(root.widthProperty());
+        view.fitHeightProperty().bind(root.heightProperty());
+        Window owner = getScene() == null ? null : getScene().getWindow();
+        Stage stage = new Stage();
+        if (owner != null) {
+            stage.initOwner(owner);
+            if (owner instanceof Stage ownerStage) {
+                stage.getIcons().addAll(ownerStage.getIcons());
+            }
+        }
+        stage.setTitle(asset.name());
+        var bounds = Screen.getPrimary().getVisualBounds();
+        stage.setScene(new Scene(root, Math.max(200, Math.min(image.getWidth(), bounds.getWidth() * .8)),
+                Math.max(150, Math.min(image.getHeight(), bounds.getHeight() * .8))));
+        stage.show();
+    }
+
     private static List<Path> chooseFiles(Window owner) {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Add Assets");
@@ -209,10 +282,10 @@ public final class AssetsView extends VBox {
         List<String> problems = new ArrayList<>();
         currentProblems = problems;
         for (Path file : files) {
-            String name = file.getFileName().toString();
+            String name = file.getFileName() == null ? file.toString() : file.getFileName().toString();
             int dot = name.lastIndexOf('.');
             String extension = dot < 0 ? "" : name.substring(dot + 1).toLowerCase(Locale.ROOT);
-            if (VideoImport.isVideo(file)) {
+            if (file.getFileName() != null && VideoImport.isVideo(file)) {
                 VideoImport.read(file, text -> {
                     reading.add(text);
                     showProblems(problems);
@@ -387,6 +460,15 @@ public final class AssetsView extends VBox {
         if (assets != listed) {
             listed = assets;
             details.clear();
+            audioThumbnails.clear();
+            waveforms.clear();
+            previewIcons.clear();
+            Object playing = SoundPreview.shared().getOwner();
+            if (playing instanceof PreviewOwner owner && owner.view() == this
+                    && assets.stream().noneMatch(asset -> asset.id().equals(owner.assetId())
+                    && asset.kind() == Asset.Kind.AUDIO)) {
+                stopOwnPreview();
+            }
             List<Node> rows = new ArrayList<>();
             for (Asset asset : assets) {
                 rows.add(row(doc, asset));
@@ -400,6 +482,10 @@ public final class AssetsView extends VBox {
                 Label detail = details.get(asset.id());
                 if (detail != null) {
                     detail.setText(detail(doc, asset));
+                }
+                StackPane thumbnail = audioThumbnails.get(asset.id());
+                if (thumbnail != null) {
+                    updateWaveform(doc, asset, thumbnail);
                 }
             }
         }
@@ -457,14 +543,7 @@ public final class AssetsView extends VBox {
         } else if (asset.kind() == Asset.Kind.VIDEO) {
             thumbnail.getChildren().add(new FontIcon(Material2MZ.VIDEOCAM));
         } else {
-            Optional<Waveform> waveform = AudioImport.waveform(doc, asset);
-            if (waveform.isPresent()) {
-                thumbnail.getChildren().add(waveformShape(waveform.get()));
-            } else {
-                FontIcon speaker = new FontIcon(Material2MZ.VOLUME_UP);
-                speaker.getStyleClass().add("asset-sound-icon");
-                thumbnail.getChildren().add(speaker);
-            }
+            audioThumbnails.put(asset.id(), thumbnail);
         }
 
         Label name = new Label(asset.name());
@@ -483,6 +562,21 @@ public final class AssetsView extends VBox {
         row.getStyleClass().add("asset-row");
         row.setAlignment(Pos.CENTER_LEFT);
         row.setUserData(asset.id());
+        if (asset.kind() == Asset.Kind.IMAGE) {
+            Button preview = iconButton(Material2MZ.VISIBILITY, "View the image");
+            preview.getStyleClass().add("asset-preview");
+            preview.setAccessibleText("View " + asset.name());
+            preview.setOnAction(e -> previewImage(doc, asset));
+            row.getChildren().add(preview);
+        } else if (asset.kind() == Asset.Kind.AUDIO) {
+            Button preview = iconButton(Material2MZ.PLAY_ARROW, "Play or stop the sound");
+            preview.getStyleClass().add("asset-preview");
+            preview.setAccessibleText("Play or stop " + asset.name());
+            previewIcons.put(asset.id(), (FontIcon) preview.getGraphic());
+            updatePreviewIcons(SoundPreview.shared().getOwner());
+            preview.setOnAction(e -> previewAudio(doc, asset));
+            row.getChildren().add(preview);
+        }
         if (asset.kind() == Asset.Kind.IMAGE) {
             Button place = iconButton(Material2AL.ADD_PHOTO_ALTERNATE, "Place on the canvas as a new image layer");
             place.getStyleClass().add("asset-place");
@@ -506,6 +600,21 @@ public final class AssetsView extends VBox {
         remove.setOnAction(e -> remove(asset.id()));
         row.getChildren().add(remove);
         return row;
+    }
+
+    private void updateWaveform(EditorDocument doc, Asset asset, StackPane thumbnail) {
+        Waveform waveform = AudioImport.waveform(doc, asset).orElse(null);
+        if (waveforms.get(asset.id()) == waveform && !thumbnail.getChildren().isEmpty()) {
+            return;
+        }
+        waveforms.put(asset.id(), waveform);
+        if (waveform != null) {
+            thumbnail.getChildren().setAll(waveformShape(waveform));
+        } else {
+            FontIcon speaker = new FontIcon(Material2MZ.VOLUME_UP);
+            speaker.getStyleClass().add("asset-sound-icon");
+            thumbnail.getChildren().setAll(speaker);
+        }
     }
 
     /** The whole sound as a small mirrored outline, in the colour of the stylesheet. */

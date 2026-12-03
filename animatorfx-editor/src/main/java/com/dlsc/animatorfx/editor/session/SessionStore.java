@@ -22,9 +22,40 @@ public final class SessionStore {
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
     private final Path file;
+    private final Path introductionFile;
 
     public SessionStore(Path dir) {
         this.file = Objects.requireNonNull(dir, "dir").resolve(FILE_NAME);
+        this.introductionFile = dir.resolve("introduction");
+    }
+
+    /**
+     * Determines whether the introduction is pending and records a fresh installation before
+     * session saving can make it indistinguishable from an existing installation.
+     */
+    public boolean introductionPending() {
+        try {
+            if (Files.exists(introductionFile)) {
+                return "pending".equals(Files.readString(introductionFile, StandardCharsets.UTF_8));
+            }
+            if (Files.exists(file)) {
+                AtomicFiles.writeString(introductionFile, "dismissed");
+                return false;
+            }
+            AtomicFiles.writeString(introductionFile, "pending");
+            return true;
+        } catch (IOException e) {
+            LOG.log(System.Logger.Level.WARNING, "Could not read introduction state", e);
+            return false;
+        }
+    }
+
+    public void dismissIntroduction() {
+        try {
+            AtomicFiles.writeString(introductionFile, "dismissed");
+        } catch (IOException e) {
+            LOG.log(System.Logger.Level.WARNING, "Could not save introduction state", e);
+        }
     }
 
     /**

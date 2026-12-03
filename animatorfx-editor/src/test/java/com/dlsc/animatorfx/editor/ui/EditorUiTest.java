@@ -126,6 +126,7 @@ public abstract class EditorUiTest {
 
     @BeforeEach
     public void openWindow() {
+        new SessionStore(dir.resolve("config")).dismissIntroduction();
         window = fx(() -> {
             MainWindow w = new MainWindow(new Stage(), new SessionStore(dir.resolve("config")),
                     new RecoveryStore(dir.resolve("config").resolve("recovery")), new NoDialogs(this::chooseAudioInsertion),

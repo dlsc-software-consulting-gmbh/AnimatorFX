@@ -14,12 +14,16 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.DragEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.TransferMode;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.material2.Material2AL;
+
+import java.io.File;
 
 /**
  * The tabbed panel at the right: Inspector ({@link InspectorView}), Assets ({@link AssetsView})
@@ -58,6 +62,23 @@ public final class SidePanel extends StackPane {
         StackPane.setAlignment(close, Pos.TOP_RIGHT);
         StackPane.setMargin(close, new Insets(8, 4, 0, 0));
         getChildren().addAll(tabs, close);
+        addEventHandler(DragEvent.DRAG_OVER, event -> {
+            if (isAssetDropTarget(event) && event.getDragboard().hasFiles()) {
+                if (getDocument() != null) event.acceptTransferModes(TransferMode.COPY);
+                event.consume();
+            }
+        });
+        addEventHandler(DragEvent.DRAG_DROPPED, event -> {
+            if (isAssetDropTarget(event) && event.getDragboard().hasFiles()) {
+                boolean accepted = getDocument() != null;
+                if (accepted) {
+                    setActiveTab(ASSETS);
+                    assets.addFiles(event.getDragboard().getFiles().stream().map(File::toPath).toList());
+                }
+                event.setDropCompleted(accepted);
+                event.consume();
+            }
+        });
         // Wider tab titles, e.g. after a font change, do not always ask the panel for a new layout,
         // so the panel learns from the headers (laid out at their preferred width) to recompute its min width
         tabs.skinProperty().addListener((obs, oldSkin, skin) -> {
@@ -75,6 +96,14 @@ public final class SidePanel extends StackPane {
         inspector.documentProperty().bind(document);
         assets.documentProperty().bind(document);
         documentView.documentProperty().bind(document);
+    }
+
+    private boolean isAssetDropTarget(DragEvent event) {
+        if (!(event.getTarget() instanceof Node node)) return false;
+        for (Node current = node; current != null && current != this; current = current.getParent()) {
+            if (current == assets || ASSETS.equals(current.getId())) return true;
+        }
+        return false;
     }
 
     /**

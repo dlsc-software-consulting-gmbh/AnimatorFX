@@ -90,6 +90,38 @@
     -fx-background-color: -afx-bg;
 }
 
+.introduction-veil {
+    -fx-background-color: rgba(0, 0, 0, 0.68);
+}
+
+.introduction-highlight {
+    -fx-border-color: -afx-accent;
+    -fx-border-width: 2;
+    -fx-border-radius: 0;
+}
+
+.introduction-card {
+    -fx-background-color: -afx-panel;
+    -fx-background-radius: 8;
+    -fx-border-color: -afx-line;
+    -fx-border-radius: 8;
+    -fx-effect: dropshadow(gaussian, -afx-shadow, 20, 0, 0, 5);
+}
+
+.introduction-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -afx-fg;
+}
+
+.introduction-description {
+    -fx-text-fill: -afx-fg;
+}
+
+.introduction-progress {
+    -fx-text-fill: -afx-muted;
+}
+
 .state-machine-view {
     -fx-background-color: -afx-panel;
 }
@@ -97,7 +129,7 @@
 #state-machine-drawer > .drawer {
     -fx-background-color: -afx-line, -afx-panel;
     -fx-background-radius: 0;
-    -fx-background-insets: 12 0 0 0, 12 1 0 1;
+    -fx-background-insets: 11 0 0 0, 11 1 0 1;
     -fx-effect: null;
 }
 
