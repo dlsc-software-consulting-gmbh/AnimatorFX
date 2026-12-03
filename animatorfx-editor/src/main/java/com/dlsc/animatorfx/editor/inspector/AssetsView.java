@@ -76,7 +76,7 @@ public final class AssetsView extends VBox {
     private final ObjectProperty<EditorDocument> document = new SimpleObjectProperty<>(this, "document");
     private final VBox list = new VBox();
     private final Label message = new Label();
-    private final Label empty = new Label("No assets yet. Add images or fonts, or drop image files on the canvas.");
+    private final Label empty = new Label("No assets yet. Add or drop images, fonts, sounds or videos here.");
     private final Map<String, Image> images = new HashMap<>();
     private final Map<String, Font> fonts = new HashMap<>();
     private final Map<String, Label> details = new HashMap<>();
@@ -209,10 +209,10 @@ public final class AssetsView extends VBox {
         List<String> problems = new ArrayList<>();
         currentProblems = problems;
         for (Path file : files) {
-            String name = file.getFileName().toString();
+            String name = file.getFileName() == null ? file.toString() : file.getFileName().toString();
             int dot = name.lastIndexOf('.');
             String extension = dot < 0 ? "" : name.substring(dot + 1).toLowerCase(Locale.ROOT);
-            if (VideoImport.isVideo(file)) {
+            if (file.getFileName() != null && VideoImport.isVideo(file)) {
                 VideoImport.read(file, text -> {
                     reading.add(text);
                     showProblems(problems);
