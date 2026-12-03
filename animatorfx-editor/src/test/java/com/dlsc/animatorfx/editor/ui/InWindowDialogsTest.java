@@ -27,6 +27,7 @@ import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.testfx.api.FxToolkit;
@@ -95,6 +96,11 @@ class InWindowDialogsTest {
     Path dir;
 
     private final List<MainWindow> windows = new ArrayList<>();
+
+    @BeforeEach
+    void dismissIntroduction() {
+        new SessionStore(dir.resolve("config")).dismissIntroduction();
+    }
 
     @Test
     void aiMenuEntriesOpenInWindowDialogs() {

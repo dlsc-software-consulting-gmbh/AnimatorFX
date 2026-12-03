@@ -54,6 +54,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class StateMachineViewTest extends EditorUiTest {
 
     @Test
+    void drawerHeaderBackgroundHasNoHorizontalSeam() {
+        open();
+        for (Theme.Mode mode : List.of(Theme.Mode.DARK, Theme.Mode.LIGHT)) {
+            run(() -> window.getTheme().setMode(mode));
+            layout();
+            var image = fx(() -> window.getScene().lookup("#state-machine-drawer .drawer").snapshot(null, null));
+            int x = (int) image.getWidth() / 4;
+            Color above = image.getPixelReader().getColor(x, 11);
+            Color seam = image.getPixelReader().getColor(x, 12);
+            assertEquals(above.getRed(), seam.getRed(), 0.02, mode + " header seam");
+            assertEquals(above.getGreen(), seam.getGreen(), 0.02, mode + " header seam");
+            assertEquals(above.getBlue(), seam.getBlue(), 0.02, mode + " header seam");
+        }
+    }
+
+    @Test
     void drawerLeavesSideMarginsAndEditorFillsPaddedInterior() {
         DrawerStackPane drawer = fx(() -> (DrawerStackPane) window.getScene().lookup("#state-machine-drawer"));
         open();

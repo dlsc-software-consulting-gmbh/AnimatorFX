@@ -367,6 +367,7 @@ final class MenuBarFactory {
     private Menu helpMenu() {
         Menu menu = new Menu("Help");
         menu.setId("menu-help");
+        menu.getItems().add(item("menu-help-introduction", "Introduction…", null, window::showIntroduction));
         menu.getItems().add(item("menu-help-about", "About AnimatorFX", null,
                 () -> window.getDialogs().showAbout()));
         return menu;

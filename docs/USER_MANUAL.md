@@ -29,6 +29,10 @@ See the [README](../README.md#quick-start) for Maven wrapper, packaging, and sam
 
 ### Find your way around
 
+On a fresh installation, a short introduction highlights the main editor controls. Use **Next**
+and **Back** to explore, or **Skip** to dismiss it. You can restart it at any time with
+**Help → Introduction…**.
+
 ![Light-theme workspace showing the canvas, Document tab, and timeline](images/editor-light.png)
 
 *Figure 1. The workspace with the Document tab open.*

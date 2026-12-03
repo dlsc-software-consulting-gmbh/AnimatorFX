@@ -71,6 +71,160 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MainWindowTest {
 
     @Test
+    void introductionCanBeSkippedAndReplayedFromTheBeginning() {
+        MainWindow window = startWithIntroduction();
+        run(() -> {
+            Node introduction = window.getScene().lookup("#introduction");
+            assertNotNull(introduction);
+            assertTrue(introduction.isVisible());
+            assertTrue(text(window, "#introduction-progress").contains("1"));
+            ((Button) window.getScene().lookup("#introduction-next")).fire();
+            assertTrue(text(window, "#introduction-progress").contains("2"));
+            ((Button) window.getScene().lookup("#introduction-skip")).fire();
+            assertFalse(introduction.isVisible());
+        });
+        quit(window);
+
+        MainWindow reopened = startWithIntroduction();
+        run(() -> {
+            assertFalse(reopened.getScene().lookup("#introduction").isVisible());
+            reopened.menuItem("menu-help-introduction").fire();
+            assertTrue(reopened.getScene().lookup("#introduction").isVisible());
+            assertTrue(text(reopened, "#introduction-progress").contains("1"));
+        });
+    }
+
+    @Test
+    void unfinishedIntroductionReturnsAfterRestartAndCompletionDismissesIt() {
+        MainWindow window = startWithIntroduction();
+        quit(window);
+        MainWindow reopened = startWithIntroduction();
+        run(() -> {
+            assertTrue(reopened.getScene().lookup("#introduction").isVisible());
+            for (int i = 0; i < 7; i++) {
+                ((Button) reopened.getScene().lookup("#introduction-next")).fire();
+            }
+            assertFalse(reopened.getScene().lookup("#introduction").isVisible());
+        });
+        quit(reopened);
+        MainWindow completed = startWithIntroduction();
+        run(() -> assertFalse(completed.getScene().lookup("#introduction").isVisible()));
+    }
+
+    @Test
+    void introductionDoesNotInterruptAnExistingInstallation() {
+        new SessionStore(config()).save(SessionState.defaults());
+        MainWindow window = startWithIntroduction();
+        run(() -> assertFalse(window.getScene().lookup("#introduction").isVisible()));
+    }
+
+    @Test
+    void dialogOpenedDuringIntroductionReceivesEscape() {
+        MainWindow window = startWithIntroduction();
+        run(() -> {
+            window.showAiPreferences();
+            var dialogs = (com.dlsc.gemsfx.DialogPane) window.getScene().lookup(".editor-dialogs");
+            assertTrue(dialogs.isShowingDialog());
+            Node target = window.getScene().lookup("#ai-provider");
+            Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE,
+                    false, false, false, false));
+            assertTrue(window.getScene().lookup("#introduction").isVisible());
+            assertFalse(dialogs.isShowingDialog());
+        });
+    }
+
+    @Test
+    void introductionHandlesHiddenPanelsAndEscapeWithoutChangingTheLayout() {
+        MainWindow window = start();
+        run(() -> {
+            window.setSidePanelVisible(false);
+            window.menuItem("menu-help-introduction").fire();
+            Button next = (Button) window.getScene().lookup("#introduction-next");
+            next.fire();
+            next.fire();
+            window.getScene().getRoot().layout();
+            assertFalse(window.getScene().lookup(".introduction-highlight").isVisible());
+            assertFalse(window.isSidePanelVisible());
+            Event.fireEvent(next, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE,
+                    false, false, false, false));
+            assertFalse(window.getScene().lookup("#introduction").isVisible());
+            assertFalse(window.isSidePanelVisible());
+        });
+    }
+
+    @Test
+    void introductionWaitsUntilAStartupDialogCloses() {
+        MainWindow window = fx(() -> {
+            MainWindow w = new MainWindow(new Stage(), new SessionStore(config()),
+                    new RecoveryStore(config().resolve("recovery")), dialogs);
+            w.showAiPreferences();
+            w.show();
+            return w;
+        });
+        windows.add(window);
+        WaitForAsyncUtils.waitForFxEvents();
+        run(() -> {
+            assertFalse(window.getScene().lookup("#introduction").isVisible());
+            Node target = window.getScene().lookup("#ai-provider");
+            Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE,
+                    false, false, false, false));
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+        run(() -> assertTrue(window.getScene().lookup("#introduction").isVisible()));
+    }
+
+    @Test
+    void introductionTracksItsTargetAfterResizing() {
+        MainWindow window = startWithIntroduction();
+        run(() -> {
+            window.getStage().setWidth(1000);
+            window.getScene().getRoot().applyCss();
+            window.getScene().getRoot().layout();
+            Node target = window.getScene().lookup(".tool-rail");
+            Node highlight = window.getScene().lookup(".introduction-highlight");
+            Bounds targetBounds = target.localToScene(target.getBoundsInLocal());
+            Bounds highlightBounds = highlight.localToScene(highlight.getBoundsInLocal());
+            assertTrue(highlight.isVisible());
+            assertTrue(highlightBounds.getMinX() <= targetBounds.getMinX());
+            assertTrue(highlightBounds.getMaxX() >= targetBounds.getMaxX());
+            assertTrue(highlightBounds.getMinY() <= targetBounds.getMinY());
+            assertTrue(highlightBounds.getMaxY() >= targetBounds.getMaxY());
+        });
+    }
+
+    @Test
+    void introductionHighlightCoversItsCorners() {
+        MainWindow window = startWithIntroduction();
+        run(() -> {
+            Node highlight = window.getScene().lookup(".introduction-highlight");
+            var parameters = new javafx.scene.SnapshotParameters();
+            parameters.setFill(Color.TRANSPARENT);
+            var image = highlight.snapshot(parameters, null);
+            var pixels = image.getPixelReader();
+            int maxX = (int) image.getWidth() - 1;
+            int maxY = (int) image.getHeight() - 1;
+            assertTrue(pixels.getColor(0, 0).getOpacity() > 0.9);
+            assertTrue(pixels.getColor(maxX, 0).getOpacity() > 0.9);
+            assertTrue(pixels.getColor(0, maxY).getOpacity() > 0.9);
+            assertTrue(pixels.getColor(maxX, maxY).getOpacity() > 0.9);
+        });
+    }
+
+    @Test
+    void introductionCanBeAdvancedWithTheMouse() {
+        MainWindow window = startWithIntroduction();
+        run(() -> {
+            Node next = window.getScene().lookup("#introduction-next");
+            Bounds bounds = next.localToScreen(next.getBoundsInLocal());
+            var robot = new javafx.scene.robot.Robot();
+            robot.mouseMove(bounds.getMinX() + bounds.getWidth() / 2, bounds.getMinY() + bounds.getHeight() / 2);
+            robot.mouseClick(javafx.scene.input.MouseButton.PRIMARY);
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+        run(() -> assertTrue(text(window, "#introduction-progress").contains("2")));
+    }
+
+    @Test
     void samplesOpenFromTheEditorAndCloseWithIt() {
         MainWindow window = start();
         run(() -> {
@@ -332,6 +486,15 @@ class MainWindowTest {
 
     /** Opens a window on the configuration directory, as a start of the application does. */
     private MainWindow start() {
+        MainWindow window = startWithIntroduction();
+        run(() -> {
+            Node introduction = window.getScene().lookup("#introduction");
+            if (introduction.isVisible()) ((Button) window.getScene().lookup("#introduction-skip")).fire();
+        });
+        return window;
+    }
+
+    private MainWindow startWithIntroduction() {
         MainWindow window = fx(() -> {
             MainWindow w = new MainWindow(new Stage(), new SessionStore(config()),
                     new RecoveryStore(config().resolve("recovery")), dialogs);
