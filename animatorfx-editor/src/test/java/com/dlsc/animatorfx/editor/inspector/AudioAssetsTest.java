@@ -1,6 +1,7 @@
 package com.dlsc.animatorfx.editor.inspector;
 
 import com.dlsc.animatorfx.editor.audio.TestSounds;
+import com.dlsc.animatorfx.editor.audio.RecordingAudioOutput;
 import com.dlsc.animatorfx.editor.doc.Commands;
 import com.dlsc.animatorfx.editor.ui.EditorUiTest;
 import com.dlsc.animatorfx.model.Asset;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.testfx.util.WaitForAsyncUtils;
 
 import java.util.concurrent.TimeUnit;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -43,6 +45,32 @@ class AudioAssetsTest extends EditorUiTest {
     private static AudioLayer audio(String id) {
         AudioLayer layer = AudioLayer.create(id, "snd", 0, 1);
         return layer.withBase(layer.base().withId(id));
+    }
+
+    @Test
+    void thePreviewButtonPlaysTheAssetAndStopsOnTheSecondClick() {
+        List<RecordingAudioOutput> outputs = RecordingAudioOutput.install();
+        try {
+            ButtonBase preview = fx(() -> (ButtonBase) row().lookup(".asset-preview"));
+            assertNotNull(preview);
+            run(preview::fire);
+            assertEquals(1, outputs.size());
+            RecordingAudioOutput output = outputs.getFirst();
+            assertEquals("snd", output.snippets.getFirst().getFirst().assetId());
+            assertEquals(0, output.snippets.getFirst().getFirst().mediaTime(), 1e-9);
+            run(preview::fire);
+            assertTrue(output.disposed);
+        } finally {
+            RecordingAudioOutput.uninstall();
+        }
+    }
+
+    @Test
+    void unavailableAudioPreviewReportsAnError() {
+        ButtonBase preview = fx(() -> (ButtonBase) row().lookup(".asset-preview"));
+        assertNotNull(preview);
+        run(preview::fire);
+        assertNotNull(fx(assets::getMessage));
     }
 
     @Test

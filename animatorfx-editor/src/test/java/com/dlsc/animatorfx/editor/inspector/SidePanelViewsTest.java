@@ -39,6 +39,7 @@ import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.image.WritableImage;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.DragEvent;
 import javafx.scene.input.Dragboard;
@@ -49,6 +50,8 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.scene.robot.Robot;
+import javafx.stage.Stage;
+import javafx.stage.Window;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.testfx.util.WaitForAsyncUtils;
@@ -99,6 +102,33 @@ class SidePanelViewsTest extends EditorUiTest {
     }
 
     // ------------------------------------------------------------------ assets
+
+    @Test
+    void imagePreviewOpensInAnOwnedResizableWindow() throws IOException {
+        showTab(SidePanel.ASSETS);
+        Path file = png("preview.png", 40, 20);
+        run(() -> assets.addFiles(List.of(file)));
+        layout();
+
+        Node row = assetRows().getFirst();
+        ButtonBase view = (ButtonBase) row.lookup(".asset-preview");
+        assertNotNull(view);
+        run(view::fire);
+        Stage preview = fx(() -> Window.getWindows().stream()
+                .filter(Stage.class::isInstance).map(Stage.class::cast)
+                .filter(stage -> stage.getOwner() == window.getStage() && stage.isShowing())
+                .findFirst().orElseThrow());
+        try {
+            assertTrue(fx(preview::isResizable));
+            ImageView image = fx(() -> (ImageView) preview.getScene().lookup(".asset-preview-image"));
+            assertNotNull(image);
+            assertEquals(40, image.getImage().getWidth());
+            assertEquals(20, image.getImage().getHeight());
+            assertTrue(image.isPreserveRatio());
+        } finally {
+            run(preview::close);
+        }
+    }
 
     @Test
     void droppingOnTheAssetsTabAddsAnAssetAndSelectsTheTab() throws IOException {

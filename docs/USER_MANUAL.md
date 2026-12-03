@@ -88,6 +88,8 @@ With the Select tool active, right-click the canvas for Cut, Copy, Paste, Duplic
 
 To add reusable images, fonts, sounds or videos without placing a layer, use **Assets → Add…**
 or drop files onto the **Assets** tab label or its view. Each added asset can be undone.
+Use the view button beside an image to open a resizable preview, or the play button beside a
+sound to listen to it; click it again to stop. Only one sound preview plays at a time.
 
 ### Pick colors from the desktop
 
