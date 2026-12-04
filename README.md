@@ -1,3 +1,5 @@
+![AnimatorFX - Bring your JavaFX UI to life](banner.png)
+
 # AnimatorFX
 
 [![Build](https://github.com/dlemmermann/AnimatorFX/actions/workflows/build.yml/badge.svg)](https://github.com/dlemmermann/AnimatorFX/actions/workflows/build.yml)
