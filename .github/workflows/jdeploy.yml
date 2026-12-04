@@ -56,7 +56,7 @@ jobs:
         run: ./mvnw -B -ntp -Pjdeploy -pl animatorfx-editor -am package -DskipTests
 
       - name: Publish installers and update metadata
-        uses: shannah/jdeploy@81273524df925e2078ea9063ff35b7f9ffe777bc # v6.1.12
+        uses: shannah/jdeploy@4b0bc7f1db36f1fb1a6ad7c2411a31fe31b96a5b # v6.11.4
         with:
           deploy_target: github
           github_token: ${{ github.token }}
