@@ -42,6 +42,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.image.WritableImage;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.Clipboard;
 import javafx.scene.input.DragEvent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.MouseButton;
@@ -164,6 +165,20 @@ class SidePanelViewsTest extends EditorUiTest {
     }
 
     @Test
+    void droppingAssetsLeavesTheSystemClipboardUsable() throws IOException {
+        Path file = png("clipboard.png", 4, 4);
+        run(() -> {
+            ClipboardContent content = new ClipboardContent();
+            content.putString("clipboard before the drop");
+            Clipboard.getSystemClipboard().setContent(content);
+        });
+
+        dropFiles(lookup("#assets"), List.of(file), true);
+
+        assertEquals("clipboard before the drop", fx(() -> Clipboard.getSystemClipboard().getString()));
+    }
+
+    @Test
     void droppingOnTheAssetsTabAddsAnAssetAndSelectsTheTab() throws IOException {
         Path file = png("dropped.png", 40, 20);
         assertEquals(SidePanel.INSPECTOR, fx(() -> window.getSidePanel().getActiveTab()));
@@ -265,28 +280,43 @@ class SidePanelViewsTest extends EditorUiTest {
         });
         Bounds from = fx(() -> source.localToScreen(source.getBoundsInLocal()));
         Robot robot = fx(Robot::new);
-        run(() -> {
-            robot.mouseMove(from.getCenterX(), from.getCenterY());
-            robot.mousePress(MouseButton.PRIMARY);
-        });
-        WaitForAsyncUtils.waitForFxEvents();
-        assertTrue(pressed.get(), "the test drag source was pressed");
-        run(() -> robot.mouseMove(from.getCenterX() + 15, from.getCenterY() + 15));
-        WaitForAsyncUtils.waitForFxEvents();
-        assertNotNull(dragboard.get(), "the test drag started");
-        run(() -> robot.mouseRelease(MouseButton.PRIMARY));
-        WaitForAsyncUtils.waitForFxEvents();
-        run(() -> {
-            var content = new ClipboardContent();
-            content.putFiles(paths.stream().map(Path::toFile).toList());
-            assertTrue(dragboard.get().setContent(content));
-            var pick = new PickResult(target, 1, 1);
-            var drop = new DragEvent(source, target, DragEvent.DRAG_DROPPED, dragboard.get(), 1, 1, 1, 1,
-                    TransferMode.COPY, source, target, pick);
-            Event.fireEvent(target, drop);
-            assertEquals(completed, drop.isDropCompleted());
-            ((StackPane) window.getScene().getRoot()).getChildren().remove(source);
-        });
+        try {
+            run(() -> {
+                robot.mouseMove(from.getCenterX(), from.getCenterY());
+                robot.mousePress(MouseButton.PRIMARY);
+            });
+            WaitForAsyncUtils.waitForFxEvents();
+            assertTrue(pressed.get(), "the test drag source was pressed");
+            run(() -> robot.mouseMove(from.getCenterX() + 15, from.getCenterY() + 15));
+            WaitForAsyncUtils.waitForFxEvents();
+            assertNotNull(dragboard.get(), "the test drag started");
+            run(() -> robot.mouseRelease(MouseButton.PRIMARY));
+            WaitForAsyncUtils.waitForFxEvents();
+            run(() -> {
+                var content = new ClipboardContent();
+                content.putFiles(paths.stream().map(Path::toFile).toList());
+                assertTrue(dragboard.get().setContent(content));
+                var pick = new PickResult(target, 1, 1);
+                var drop = new DragEvent(source, target, DragEvent.DRAG_DROPPED, dragboard.get(), 1, 1, 1, 1,
+                        TransferMode.COPY, source, target, pick);
+                Event.fireEvent(target, drop);
+                assertEquals(completed, drop.isDropCompleted());
+            });
+        } finally {
+            run(() -> {
+                robot.mouseRelease(MouseButton.PRIMARY);
+                ((StackPane) window.getScene().getRoot()).getChildren().remove(source);
+                // Headless Glass never sends native drag completion, which normally releases this global clipboard.
+                try {
+                    var release = Class.forName("com.sun.javafx.tk.quantum.QuantumClipboard")
+                            .getDeclaredMethod("releaseCurrentDragboard");
+                    release.setAccessible(true);
+                    release.invoke(null);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError("Could not release the synthetic drag clipboard", e);
+                }
+            });
+        }
         layout();
     }
 
