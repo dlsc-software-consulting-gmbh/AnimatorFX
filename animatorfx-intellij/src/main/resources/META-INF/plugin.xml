@@ -1,0 +1,35 @@
+<idea-plugin>
+    <id>com.dlsc.animatorfx.companion</id>
+    <name>AnimatorFX</name>
+    <vendor>DLSC Software &amp; Consulting GmbH</vendor>
+    <description><![CDATA[
+<p>Inspect and create native AnimatorFX animations in IntelliJ IDEA.</p>
+<p><img src="https://raw.githubusercontent.com/dlemmermann/AnimatorFX/main/docs/images/editor-light.png"
+        alt="AnimatorFX editor in the light theme" width="720"/></p>
+<h2>Features</h2>
+<ul>
+    <li>Open local <code>.afx</code> files to inspect metadata, validation results, and a time-zero preview.</li>
+    <li>Create a default animation from <b>File | New</b> or the Project view context menu, then edit it in the desktop AnimatorFX app.</li>
+    <li>Use an installed AnimatorFX editor or the bundled desktop editor.</li>
+</ul>
+<p>The plugin requires IntelliJ IDEA 2026.1 or later. Rendering needs a working graphics environment; video layers are not previewed.</p>
+<p><a href="https://github.com/dlemmermann/AnimatorFX/blob/main/animatorfx-intellij/README.md">Plugin guide</a>
+    | <a href="https://github.com/dlemmermann/AnimatorFX/blob/main/docs/AnimatorFX-User-Manual.pdf">AnimatorFX user manual (PDF)</a></p>
+]]></description>
+    <depends>com.intellij.modules.platform</depends>
+    <extensions defaultExtensionNs="com.intellij">
+        <fileType name="AnimatorFX" implementationClass="com.dlsc.animatorfx.intellij.AfxFileType"
+                  fieldName="INSTANCE" extensions="afx"/>
+        <fileEditorProvider implementation="com.dlsc.animatorfx.intellij.AfxFileEditorProvider"/>
+        <applicationConfigurable parentId="tools" id="com.dlsc.animatorfx.settings" displayName="AnimatorFX"
+                                 instance="com.dlsc.animatorfx.intellij.AnimatorSettingsConfigurable"/>
+    </extensions>
+    <actions>
+        <action id="com.dlsc.animatorfx.newAnimation"
+                class="com.dlsc.animatorfx.intellij.NewAnimationAction"
+                text="AnimatorFX Animation" description="Create a new AnimatorFX animation">
+            <add-to-group group-id="NewGroup" anchor="last"/>
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>

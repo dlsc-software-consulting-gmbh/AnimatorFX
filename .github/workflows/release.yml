@@ -59,6 +59,112 @@ jobs:
     with:
       version: ${{ needs.prepare.outputs.version }}
 
+  intellij-plugin:
+    name: Build IntelliJ plugin (${{ matrix.variant }})
+    needs: [prepare, build]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: mac-arm64
+            runner: macos-15
+            javafx_classifier: mac-aarch64
+            task_suffix: mac_arm64
+          - variant: mac-x86_64
+            runner: macos-15-intel
+            javafx_classifier: mac
+            task_suffix: mac_x86_64
+          - variant: windows-x86_64
+            runner: windows-2025
+            javafx_classifier: win
+            task_suffix: windows_x86_64
+          - variant: linux-x86_64
+            runner: ubuntu-latest
+            javafx_classifier: linux
+            task_suffix: linux_x86_64
+    env:
+      MAVEN_OPTS: -Duser.language=en -Duser.country=US
+      VERSION: ${{ needs.prepare.outputs.version }}
+      VARIANT: ${{ matrix.variant }}
+      JAVAFX_CLASSIFIER: ${{ matrix.javafx_classifier }}
+      TASK_SUFFIX: ${{ matrix.task_suffix }}
+    steps:
+      - name: Check out verified source
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 27
+        uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: "27"
+          cache: maven
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install Linux JavaFX dependencies
+        if: matrix.runner == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libgtk-3-0t64 libasound2t64 xvfb xauth
+
+      - name: Set release version
+        run: |
+          ./mvnw -B -ntp org.codehaus.mojo:versions-maven-plugin:2.19.1:set \
+            -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+
+      - name: Build editor and automation payloads
+        run: ./mvnw -B -ntp -Pjdeploy -pl animatorfx-editor,animatorfx-automation -am package -DskipTests
+
+      - name: Copy platform JavaFX dependencies
+        run: |
+          ./mvnw -B -ntp -pl animatorfx-editor -am dependency:copy-dependencies \
+            -DincludeGroupIds=org.openjfx -DincludeScope=runtime \
+            -DoutputDirectory="$GITHUB_WORKSPACE/animatorfx-editor/target/intellij-javafx"
+          ./mvnw -B -ntp -pl animatorfx-editor \
+            org.apache.maven.plugins:maven-dependency-plugin:3.11.0:copy \
+            -Dartifact="org.openjfx:javafx-swing:27.0.1.1:jar:$JAVAFX_CLASSIFIER" \
+            -DoutputDirectory="$GITHUB_WORKSPACE/animatorfx-editor/target/intellij-javafx"
+
+      - name: Assemble native plugin payload
+        run: |
+          python3 animatorfx-intellij/tools/assemble_payload.py \
+            --variant "$VARIANT" --jdk "$JAVA_HOME" \
+            --editor animatorfx-editor/target/jdeploy \
+            --javafx animatorfx-editor/target/intellij-javafx \
+            --cli "animatorfx-automation/target/animatorfx-automation-$VERSION-cli.zip" \
+            --output "animatorfx-intellij/native/$VARIANT"
+
+      - name: Build Linux plugin archive
+        if: matrix.runner == 'ubuntu-latest'
+        working-directory: animatorfx-intellij
+        run: xvfb-run -a ./gradlew "buildPluginVariants_$TASK_SUFFIX" -PpluginVersion="$VERSION"
+
+      - name: Build plugin archive
+        if: matrix.runner != 'ubuntu-latest'
+        working-directory: animatorfx-intellij
+        run: ./gradlew "buildPluginVariants_$TASK_SUFFIX" -PpluginVersion="$VERSION"
+
+      - name: Verify plugin archive
+        run: |
+          python3 animatorfx-intellij/tools/verify_archive.py "$VARIANT" \
+            "animatorfx-intellij/build/distributions/animatorfx-intellij-$VERSION-$VARIANT.zip"
+
+      - name: Upload plugin archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: intellij-plugin-${{ matrix.variant }}
+          path: animatorfx-intellij/build/distributions/animatorfx-intellij-${{ needs.prepare.outputs.version }}-${{ matrix.variant }}.zip
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
     name: Publish runtime to Maven Central
     needs: [prepare, build]
@@ -99,7 +205,7 @@ jobs:
 
   github-release:
     name: Publish GitHub release
-    needs: [prepare, publish]
+    needs: [prepare, publish, intellij-plugin]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -108,6 +214,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Download IntelliJ plugin archives
+        uses: actions/download-artifact@v7
+        with:
+          pattern: intellij-plugin-*
+          path: release-assets
+          merge-multiple: true
+
       - name: Create tagged release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -115,6 +228,12 @@ jobs:
         run: |
           gh release create "v$VERSION" \
             --target "$GITHUB_SHA" --title "AnimatorFX $VERSION" --generate-notes
+
+      - name: Attach IntelliJ plugin archives
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: gh release upload "v$VERSION" release-assets/*.zip
 
       - name: Start jDeploy installer publication
         env:

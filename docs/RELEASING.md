@@ -15,9 +15,10 @@ The runtime JARs have signed source and Javadoc JARs, license/notice files, and 
 The editor, importer and sample application are not deployed to Central. "Runtime" here means
 the embeddable JavaFX libraries, not a standalone JDK distribution.
 
-Build, Release and jDeploy all run on `ubuntu-latest`. Build runs the portable test suite with
-Xvfb and Monocle and verifies the portable jDeploy payload. No platform-specific application
-images or native archives are built or uploaded.
+Build and Maven Central publication run on `ubuntu-latest`. Build runs the portable test suite
+with Xvfb and Monocle and verifies the portable jDeploy payload. Release additionally builds and
+verifies the four self-contained IntelliJ plugin variants on matching macOS ARM64, macOS x64,
+Windows x64 and Linux x64 runners.
 
 Release creates a GitHub release tagged `v<version>` and starts the **jDeploy** workflow at that
 exact tag. jDeploy attaches editor installers for Windows x64, Linux x64 and macOS (Intel and
@@ -89,7 +90,7 @@ and fails during boot-layer initialization before the editor's launcher runs.
    model and player with `-Drelease=true`. Central validates and automatically publishes the signed
    bundle; the workflow waits for publication to complete.
 5. Only after Central succeeds does the workflow tag the selected source commit and create the
-   GitHub release with generated notes. No native application archives are attached.
+   GitHub release with generated notes, attaching the four verified IntelliJ plugin ZIPs.
 6. Release explicitly dispatches **jDeploy** at that exact tag. A release created with
    `GITHUB_TOKEN` does not itself trigger another release-event workflow, so this dispatch is
    intentional. Check that the separate jDeploy run succeeds before announcing the installers.

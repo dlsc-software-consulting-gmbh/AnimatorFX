@@ -90,6 +90,8 @@ animations it creates inside JavaFX applications.
 - Unique export names in the Layer inspector for application-facing live elements.
 - AI generation and project editing with OpenAI or Anthropic, including removable image/SVG
   attachments, optional visual review and an activity console.
+- An [IntelliJ companion plugin](animatorfx-intellij/README.md) for creating and inspecting `.afx` files and
+  opening them in AnimatorFX.
 - Import of SVG, Lottie JSON (with embedded sounds) and FXML.
 - Export to Lottie: a dotLottie archive or Lottie JSON, with a report of what Lottie cannot hold.
 - Dark and light theme, or follow the system.
@@ -295,9 +297,13 @@ bin/animatorfx inspect animation.afx
 bin/animatorfx inspect animation.afx --document
 bin/animatorfx validate animation.afx
 bin/animatorfx render animation.afx --time 0.5 --output frame.png --max-size 512
+bin/animatorfx create new-animation.afx
 bin/animatorfx edit animation.afx --operations edits.json
 bin/animatorfx edit animation.afx --operations edits.json --yes
 ```
+
+`create` writes a valid empty animation using the file name as its document name and refuses to
+overwrite an existing file.
 
 For example, `edits.json` can contain:
 

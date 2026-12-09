@@ -7,7 +7,9 @@ import com.dlsc.animatorfx.automation.FrameRenderer;
 import com.dlsc.animatorfx.model.Animation;
 import com.dlsc.animatorfx.model.Layers;
 import com.dlsc.animatorfx.model.Vec2;
+import com.dlsc.animatorfx.model.io.AnimationFile;
 import com.dlsc.animatorfx.model.io.AnimationFormatException;
+import com.dlsc.animatorfx.model.io.AnimationIO;
 import com.dlsc.animatorfx.model.io.AnimationJson;
 import com.dlsc.animatorfx.model.io.Json;
 import com.dlsc.animatorfx.model.io.JsonWriter;
@@ -23,6 +25,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -39,7 +42,7 @@ public final class AnimatorCli {
                 throw new Arguments("Expected a command and file");
             }
             String command = args[0];
-            if (!Set.of("inspect", "validate", "edit", "render").contains(command)) {
+            if (!Set.of("inspect", "validate", "edit", "render", "create").contains(command)) {
                 throw new Arguments("Unknown command: " + command);
             }
             boolean document = false;
@@ -97,6 +100,13 @@ public final class AnimatorCli {
             if (command.equals("render") && (output == null || time == null)) {
                 throw new Arguments("render requires --time and --output");
             }
+            if (command.equals("create")) {
+                if (args.length != 2) throw new Arguments("create accepts only an output .afx file");
+                Path target = Path.of(args[1]);
+                create(target);
+                out.println(JsonWriter.write(Map.of("created", target.toString())));
+                return 0;
+            }
             DocumentSnapshot snapshot = DocumentSnapshot.read(Path.of(args[1]));
             Object result;
             switch (command) {
@@ -145,6 +155,26 @@ public final class AnimatorCli {
         try (stream) {
             stream.write(bytes);
         } catch (IOException e) {
+            try {
+                Files.deleteIfExists(output);
+            } catch (IOException suppressed) {
+                e.addSuppressed(suppressed);
+            }
+            throw e;
+        }
+    }
+
+    private static void create(Path output) throws IOException, Arguments {
+        Path fileName = output.getFileName();
+        String file = fileName == null ? "" : fileName.toString();
+        if (!file.toLowerCase(Locale.ROOT).endsWith(".afx") || file.length() == 4) {
+            throw new Arguments("create requires an output .afx file with a name");
+        }
+        String name = file.substring(0, file.length() - 4);
+        OutputStream stream = Files.newOutputStream(output, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        try (stream) {
+            AnimationIO.write(new AnimationFile(Animation.create(name, 800, 600, 3), Map.of()), stream);
+        } catch (IOException | RuntimeException e) {
             try {
                 Files.deleteIfExists(output);
             } catch (IOException suppressed) {

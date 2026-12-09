@@ -1,5 +1,6 @@
 package com.dlsc.animatorfx.automation.cli;
 
+import com.dlsc.animatorfx.model.Animation;
 import com.dlsc.animatorfx.model.Layers;
 import com.dlsc.animatorfx.model.io.AnimationIO;
 import com.dlsc.animatorfx.model.io.Json;
@@ -100,5 +101,33 @@ class AnimatorCliTest {
         Path invalid = directory.resolve("invalid.png");
         assertEquals(3, run("render", path.toString(), "--time", "NaN", "--output", invalid.toString()).code());
         assertFalse(Files.exists(invalid));
+    }
+
+    @Test
+    void createWritesValidDefaultNativeAnimation() throws Exception {
+        Path output = directory.resolve("New Scene.afx");
+
+        Run created = run("create", output.toString());
+
+        assertEquals(0, created.code(), created.err());
+        Animation animation = AnimationIO.read(output).animation();
+        assertEquals("New Scene", animation.name());
+        assertEquals(800.0, animation.width(), 0.0);
+        assertEquals(600.0, animation.height(), 0.0);
+        assertEquals(3.0, animation.duration(), 0.0);
+        assertEquals(60.0, animation.frameRate(), 0.0);
+        assertTrue(animation.layers().isEmpty());
+    }
+
+    @Test
+    void createNeverOverwritesAnExistingFile() throws Exception {
+        Path output = directory.resolve("Existing.afx");
+        byte[] original = {1, 2, 3};
+        Files.write(output, original);
+
+        Run created = run("create", output.toString());
+
+        assertEquals(6, created.code());
+        assertArrayEquals(original, Files.readAllBytes(output));
     }
 }
