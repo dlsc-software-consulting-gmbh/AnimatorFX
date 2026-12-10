@@ -82,6 +82,11 @@ h2 em{font-style:normal;color:var(--green)}
 .text-link{display:inline-block;margin-top:15px;color:#d4f5d2;font-size:13px;font-weight:700}.text-link span{margin-left:8px}
 .developer-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:34px;border-top:1px solid var(--line);padding:33px 0}
 .dev-index{color:#9fe0a8}.developer-grid h3{margin-top:25px}
+.ai-screenshot-grid{display:grid;grid-template-columns:2fr 1fr;gap:24px;margin-top:42px}
+.ai-screenshot{min-width:0;margin:0}
+.ai-screenshot img{display:block;width:100%;height:auto;border:1px solid #354552;border-radius:8px;box-shadow:0 20px 50px #0005}
+.ai-screenshot figcaption{display:flex;gap:12px;margin-top:14px;color:#aab8bf;font-size:12px}
+.ai-screenshot figcaption span{flex:none;color:#9fe0a8;font-family:"Space Grotesk",sans-serif;font-size:9px;font-weight:700;letter-spacing:1.4px}
 code{font-family:monospace;color:#c7edce}
 .download-section{padding-top:120px;padding-bottom:100px}
 .download-panel{position:relative;overflow:hidden;display:grid;grid-template-columns:1fr 300px;align-items:center;padding:75px;background:linear-gradient(115deg,#203a33,#142c2b 62%,#122129);border:1px solid #365449;border-radius:8px}
@@ -92,4 +97,5 @@ code{font-family:monospace;color:#c7edce}
 .footer p{font-size:12px;color:#84949d;margin:13px 0 0}.footer-links{display:flex;flex-wrap:wrap;gap:25px;align-items:start;color:#aab8bf;font-size:12px}
 @media(max-width:900px){.nav-links{gap:18px}.hero{min-height:0}.hero-art{height:370px}.orbit-one{width:290px;height:290px}.orbit-two{width:350px;height:210px}.art-core{width:170px;height:170px}.art-core span{font-size:110px}.feature-grid{grid-template-columns:repeat(2,1fr)}.section{padding-top:110px}.lottie-layout{gap:6%}.download-panel{padding:55px;grid-template-columns:1fr 180px}.download-symbol{font-size:140px}}
 @media(max-width:650px){.wrap{width:calc(100% - 36px)}.nav{min-height:70px;gap:10px}.nav-links{display:none}.nav>.button{margin-left:auto}.hero{grid-template-columns:1fr;padding-top:70px;padding-bottom:50px;gap:0}.hero-art{height:330px;margin-top:30px}.hero h1{font-size:clamp(56px,13vw,78px)}.hero-copy{font-size:16px}.editor-bar-end{display:none}.editor-caption{font-size:8px}.section{padding-top:90px}.section-heading{display:block}.section-heading>p{margin-top:24px}.feature-grid{grid-template-columns:1fr}.feature-large{grid-column:auto}.feature{min-height:0}.lottie-layout{grid-template-columns:1fr;gap:45px;padding-top:45px;padding-bottom:55px}.lottie-visual{min-height:330px}.developer-grid{grid-template-columns:1fr;gap:24px}.download-section{padding-top:90px;padding-bottom:70px}.download-panel{display:block;padding:36px 25px}.download-symbol{display:none}.footer{display:block}.footer-links{margin-top:25px;gap:18px}.actions .button{width:100%}}
+@media(max-width:650px){.ai-screenshot-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.button{transition:none}}
